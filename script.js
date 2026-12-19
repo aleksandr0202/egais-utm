@@ -1,4 +1,4 @@
-/* ЕГАИС УТМ — приём накладных. Клиентская логика имитации. */
+/* ЕГАИС УТМ — приём накладных. Клиентская логика. */
 (function () {
   'use strict';
 
@@ -83,42 +83,45 @@
   const $ = function (id) { return document.getElementById(id); };
 
   const screens = {
-    home:   $('screen-home'),
-    form:   $('screen-form'),
-    status: $('screen-status'),
-    admin:  $('screen-admin')
+    home:    $('screen-home'),
+    form:    $('screen-form'),
+    status:  $('screen-status'),
+    support: $('screen-support'),
+    admin:   $('screen-admin')
   };
 
-  const logoBtn       = $('logoBtn');
-  const badge         = $('adminBadge');
-  const btnStart      = $('btnStart');
-  const btnBack       = $('btnBack');
-  const btnCancel     = $('btnCancel');
-  const orderForm     = $('orderForm');
-  const addressInput  = $('address');
-  const btnSubmit     = $('btnSubmit');
-  const btnStatusBack = $('btnStatusBack');
-  const btnRefresh    = $('btnRefresh');
-  const btnNewOrder   = $('btnNewOrder');
-  const refreshNote   = $('refreshNote');
-  const statusBanner  = $('statusBanner');
-  const statusIcon    = $('statusIcon');
-  const statusTitle   = $('statusTitle');
-  const statusSub     = $('statusSub');
-  const detailNumber  = $('detailNumber');
-  const detailAddress = $('detailAddress');
-  const detailDate    = $('detailDate');
-  const adminLogin    = $('adminLogin');
-  const adminPanel    = $('adminPanel');
-  const adminPassword = $('adminPassword');
-  const adminError    = $('adminError');
-  const btnAdminLogin = $('btnAdminLogin');
-  const btnAdminExit  = $('btnAdminExit');
-  const ordersList    = $('ordersList');
-  const btnClearAll   = $('btnClearAll');
-  const statAll       = $('statAll');
-  const statPending   = $('statPending');
-  const statAccepted  = $('statAccepted');
+  const logoBtn        = $('logoBtn');
+  const badge          = $('adminBadge');
+  const btnStart       = $('btnStart');
+  const btnSupport     = $('btnSupport');
+  const btnSupportBack = $('btnSupportBack');
+  const btnBack        = $('btnBack');
+  const btnCancel      = $('btnCancel');
+  const orderForm      = $('orderForm');
+  const addressInput   = $('address');
+  const btnSubmit      = $('btnSubmit');
+  const btnStatusBack  = $('btnStatusBack');
+  const btnRefresh     = $('btnRefresh');
+  const btnNewOrder    = $('btnNewOrder');
+  const refreshNote    = $('refreshNote');
+  const statusBanner   = $('statusBanner');
+  const statusIcon     = $('statusIcon');
+  const statusTitle    = $('statusTitle');
+  const statusSub      = $('statusSub');
+  const detailNumber   = $('detailNumber');
+  const detailAddress  = $('detailAddress');
+  const detailDate     = $('detailDate');
+  const adminLogin     = $('adminLogin');
+  const adminPanel     = $('adminPanel');
+  const adminPassword  = $('adminPassword');
+  const adminError     = $('adminError');
+  const btnAdminLogin  = $('btnAdminLogin');
+  const btnAdminExit   = $('btnAdminExit');
+  const ordersList     = $('ordersList');
+  const btnClearAll    = $('btnClearAll');
+  const statAll        = $('statAll');
+  const statPending    = $('statPending');
+  const statAccepted   = $('statAccepted');
 
   let currentScreen = 'home';
 
@@ -239,7 +242,13 @@
   btnNewOrder.addEventListener('click', openForm);
 
   /* =========================================================
-     9. АДМИН-ПАНЕЛЬ
+     9. ЭКРАН ТЕХНИЧЕСКОЙ ПОДДЕРЖКИ
+     ========================================================= */
+  btnSupport.addEventListener('click', function () { showScreen('support'); });
+  btnSupportBack.addEventListener('click', function () { showScreen('home'); });
+
+  /* =========================================================
+     10. АДМИН-ПАНЕЛЬ
      ========================================================= */
   function isAdminAuthed() {
     return sessionStorage.getItem(ADMIN_SESSION) === '1';
@@ -345,7 +354,7 @@
   });
 
   /* =========================================================
-     10. ДОСТУП К АДМИН-ПАНЕЛИ: #admin И 5 НАЖАТИЙ ПО ЛОГОТИПУ
+     11. ДОСТУП К АДМИН-ПАНЕЛИ: #admin И 5 НАЖАТИЙ ПО ЛОГОТИПУ
      ========================================================= */
   let tapCount = 0;
   let tapTimer = null;
@@ -363,11 +372,12 @@
 
   function handleHash() {
     if (location.hash === '#admin') openAdmin();
+    else if (location.hash === '#support') showScreen('support');
   }
   window.addEventListener('hashchange', handleHash);
 
   /* =========================================================
-     11. СИНХРОНИЗАЦИЯ МЕЖДУ ВКЛАДКАМИ
+     12. СИНХРОНИЗАЦИЯ МЕЖДУ ВКЛАДКАМИ
      ========================================================= */
   window.addEventListener('storage', function (event) {
     if (event.key !== STORAGE_KEY) return;
@@ -377,7 +387,7 @@
   });
 
   /* =========================================================
-     12. СТАРТ
+     13. СТАРТ
      ========================================================= */
   function init() {
     updateBadge();
@@ -387,6 +397,7 @@
     if (savedOrder) renderStatus(savedOrder);
 
     if (location.hash === '#admin') openAdmin();
+    else if (location.hash === '#support') showScreen('support');
     else showScreen('home');
   }
 
