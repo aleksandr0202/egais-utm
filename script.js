@@ -1,15 +1,15 @@
-/* ЕГАИС УТМ — приём накладных. Клиентская логика. */
+/* ЕГАИС УТМ — приём накладных. Клиентская логика (общий сервер заявок). */
 (function () {
   'use strict';
 
   /* =========================================================
      1. КОНСТАНТЫ
      ========================================================= */
-  const ADMIN_PASSWORD = 'admin';            // Пароль-заглушка админ-панели. Замените при необходимости.
-  const STORAGE_KEY    = 'egais_orders';     // Ключ localStorage со списком заявок
-  const CURRENT_KEY    = 'egais_current_order'; // Номер последней заявки пользователя
-  const ADMIN_SESSION  = 'egais_admin_session';
-  const LOGO_TAPS      = 5;                  // Сколько быстрых нажатий по логотипу открывают админку
+  const API_BASE        = 'https://egais-api.egais-utm.workers.dev'; // Общий сервер заявок (Cloudflare Worker + D1)
+  const ADMIN_PASSWORD  = 'admin';            // Пароль админ-панели. Меняйте синхронно с воркером (ADMIN_PASSWORD).
+  const CURRENT_KEY     = 'egais_current_order'; // Номер последней заявки пользователя
+  const ADMIN_SESSION   = 'egais_admin_session';
+  const LOGO_TAPS       = 5;                  // Сколько быстрых нажатий по логотипу открывают админку
 
   const CLOCK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const CHECK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16 9.6"/></svg>';
@@ -33,33 +33,51 @@
   }
 
   /* =========================================================
-     3. ХРАНИЛИЩЕ
+     3. ЗАПРОСЫ К ОБЩЕМУ СЕРВЕРУ
      ========================================================= */
-  function loadOrders() {
+  async function api(path, options) {
+    const opts = Object.assign({ method: 'GET', headers: {} }, options || {});
+    opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    if (opts.admin) opts.headers['X-Admin-Password'] = ADMIN_PASSWORD;
+
+    let res;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list : [];
+      res = await fetch(API_BASE + path, opts);
     } catch (e) {
-      return [];
+      const err = new Error('Нет связи с сервером. Проверьте соединение и повторите попытку.');
+      err.network = true;
+      throw err;
     }
+
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+
+    if (!res.ok) {
+      const err = new Error((data && data.error) || 'Ошибка сервера (' + res.status + ').');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
   }
 
-  function saveOrders(list) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  // Создать заявку на сервере
+  function createOrder(address) {
+    return api('/api/orders', { method: 'POST', body: JSON.stringify({ address: address }) });
   }
 
-  function nextId(list) {
-    let max = 0;
-    list.forEach(function (o) {
-      const n = parseInt(o && o.id, 10);
-      if (!isNaN(n) && n > max) max = n;
-    });
-    return String(max + 1).padStart(4, '0').slice(-4);
+  // Получить статус заявки по номеру
+  function fetchOrder(id) {
+    return api('/api/orders/' + encodeURIComponent(id));
   }
 
-  function findOrder(id) {
-    return loadOrders().find(function (o) { return o.id === id; }) || null;
+  // Все заявки — только админ
+  function fetchAllOrders() {
+    return api('/api/admin/orders', { admin: true }).then(function (d) { return (d && d.orders) || []; });
+  }
+
+  // Принять заявку — только админ
+  function acceptOrderOnServer(id) {
+    return api('/api/admin/accept', { method: 'POST', admin: true, body: JSON.stringify({ id: id }) });
   }
 
   function formatDate(iso) {
@@ -124,6 +142,7 @@
   const statAccepted   = $('statAccepted');
 
   let currentScreen = 'home';
+  let adminOrdersCache = [];
 
   /* =========================================================
      5. НАВИГАЦИЯ ПО ЭКРАНАМ
@@ -137,16 +156,30 @@
   }
 
   /* =========================================================
-     6. БЕЙДЖ НОВЫХ ЗАЯВОК
+     6. БЕЙДЖ НОВЫХ ЗАЯВОК (число заявок в обработке на сервере)
      ========================================================= */
-  function updateBadge() {
-    const pending = loadOrders().filter(function (o) { return o.status === 'pending'; }).length;
-    if (pending > 0) {
-      badge.textContent = pending > 99 ? '99+' : String(pending);
+  let lastBadgePending = 0;
+
+  function setBadge(count) {
+    if (count > 0) {
+      badge.textContent = count > 99 ? '99+' : String(count);
       badge.classList.remove('hidden');
+      // Короткая анимация при появлении новых заявок
+      if (count > lastBadgePending) {
+        badge.classList.remove('pulse');
+        void badge.offsetWidth;
+        badge.classList.add('pulse');
+      }
     } else {
       badge.classList.add('hidden');
     }
+    lastBadgePending = count;
+  }
+
+  function updateBadge() {
+    return api('/api/stats').then(function (d) {
+      setBadge(Number((d && d.pending) || 0));
+    }).catch(function () { /* сервер недоступен — бейдж не обновляем */ });
   }
 
   /* =========================================================
@@ -172,30 +205,35 @@
     showScreen('home');
   });
 
-  orderForm.addEventListener('submit', function (event) {
+  orderForm.addEventListener('submit', async function (event) {
     event.preventDefault();
     const address = addressInput.value.trim();
-    if (address.length < 5) return;
+    if (address.length < 5 || btnSubmit.disabled) return;
 
-    const list = loadOrders();
-    const order = {
-      id: nextId(list),
-      address: address,
-      createdAt: new Date().toISOString(),
-      status: 'pending'
-    };
-    list.push(order);
-    saveOrders(list);
-    localStorage.setItem(CURRENT_KEY, order.id);
+    const label = btnSubmit.textContent;
+    btnSubmit.disabled = true;
+    btnSubmit.textContent = 'Отправляем…';
 
-    updateBadge();
-    renderStatus(order);
-    showScreen('status');
-    refreshNote.textContent = '';
+    try {
+      const order = await createOrder(address);
+      localStorage.setItem(CURRENT_KEY, order.id);
 
-    sendTelegramNotification(
-      '🆕 Новая заявка №' + order.id + '\nАдрес: ' + order.address + '\nВремя: ' + formatDate(order.createdAt)
-    );
+      updateBadge();
+      renderStatus(order);
+      showScreen('status');
+      refreshNote.textContent = '';
+
+      sendTelegramNotification(
+        '🆕 Новая заявка №' + order.id + '\nАдрес: ' + order.address + '\nВремя: ' + formatDate(order.createdAt)
+      );
+    } catch (e) {
+      refreshNote.textContent = '';
+      addressInput.insertAdjacentHTML('afterend', '');
+      window.alert('Не удалось отправить заявку.\n' + e.message);
+    } finally {
+      btnSubmit.textContent = label;
+      btnSubmit.disabled = addressInput.value.trim().length < 5;
+    }
   });
 
   /* =========================================================
@@ -219,23 +257,40 @@
     detailDate.textContent = formatDate(order.createdAt);
   }
 
-  function refreshCurrentOrder(showMessage) {
+  async function refreshCurrentOrder(showMessage) {
     const id = localStorage.getItem(CURRENT_KEY);
-    const order = id ? findOrder(id) : null;
-    if (!order) {
+    if (!id) {
       if (showMessage) refreshNote.textContent = 'Заявка не найдена. Оформите новую заявку.';
       return null;
     }
-    renderStatus(order);
-    if (showMessage) {
-      refreshNote.textContent = order.status === 'accepted'
-        ? 'Статус обновлён: накладные приняты.'
-        : 'Статус обновлён: заявка всё ещё в обработке.';
+
+    try {
+      const order = await fetchOrder(id);
+      renderStatus(order);
+      if (showMessage) {
+        refreshNote.textContent = order.status === 'accepted'
+          ? 'Статус обновлён: накладные приняты.'
+          : 'Статус обновлён: заявка всё ещё в обработке.';
+      }
+      return order;
+    } catch (e) {
+      if (showMessage) {
+        refreshNote.textContent = e.status === 404
+          ? 'Заявка не найдена. Оформите новую заявку.'
+          : 'Не удалось проверить статус. ' + e.message;
+      }
+      return null;
     }
-    return order;
   }
 
-  btnRefresh.addEventListener('click', function () { refreshCurrentOrder(true); });
+  btnRefresh.addEventListener('click', async function () {
+    const label = btnRefresh.textContent;
+    btnRefresh.disabled = true;
+    btnRefresh.textContent = 'Проверяем…';
+    await refreshCurrentOrder(true);
+    btnRefresh.disabled = false;
+    btnRefresh.textContent = label;
+  });
 
   btnStatusBack.addEventListener('click', function () { showScreen('home'); });
 
@@ -268,15 +323,29 @@
     else adminPassword.focus();
   }
 
-  function tryAdminLogin() {
-    if (adminPassword.value === ADMIN_PASSWORD) {
+  async function tryAdminLogin() {
+    const pass = adminPassword.value;
+    if (!pass) { adminPassword.focus(); return; }
+
+    btnAdminLogin.disabled = true;
+    const label = btnAdminLogin.textContent;
+    btnAdminLogin.textContent = 'Проверяем…';
+
+    try {
+      // Проверка пароля на сервере (запрос списка заявок)
+      await api('/api/admin/orders', { admin: true, headers: { 'X-Admin-Password': pass } });
       sessionStorage.setItem(ADMIN_SESSION, '1');
+      sessionStorage.setItem('egais_admin_pass', pass);
       adminPassword.value = '';
       updateAdminView();
-    } else {
+    } catch (e) {
+      adminError.textContent = e.status === 401 ? 'Неверный пароль. Попробуйте ещё раз.' : 'Не удалось войти. ' + e.message;
       adminError.classList.remove('hidden');
       adminPassword.value = '';
       adminPassword.focus();
+    } finally {
+      btnAdminLogin.disabled = false;
+      btnAdminLogin.textContent = label;
     }
   }
 
@@ -290,8 +359,31 @@
     showScreen('home');
   });
 
-  function renderAdmin() {
-    const list = loadOrders();
+  function getAdminPass() {
+    return sessionStorage.getItem('egais_admin_pass') || ADMIN_PASSWORD;
+  }
+
+  async function renderAdmin() {
+    ordersList.innerHTML = '<div class="card empty-state">Загрузка заявок…</div>';
+
+    let list;
+    try {
+      const d = await api('/api/admin/orders', { admin: true, headers: { 'X-Admin-Password': getAdminPass() } });
+      list = (d && d.orders) || [];
+    } catch (e) {
+      if (e.status === 401) {
+        sessionStorage.removeItem(ADMIN_SESSION);
+        sessionStorage.removeItem('egais_admin_pass');
+        updateAdminView();
+        adminError.textContent = 'Сессия истекла. Введите пароль снова.';
+        adminError.classList.remove('hidden');
+        return;
+      }
+      ordersList.innerHTML = '<div class="card empty-state">Не удалось загрузить заявки. ' + esc(e.message) + '</div>';
+      return;
+    }
+
+    adminOrdersCache = list;
     const pending = list.filter(function (o) { return o.status !== 'accepted'; }).length;
 
     statAll.textContent = String(list.length);
@@ -303,11 +395,7 @@
       return;
     }
 
-    const sorted = list.slice().sort(function (a, b) {
-      return new Date(b.createdAt) - new Date(a.createdAt);
-    });
-
-    ordersList.innerHTML = sorted.map(function (o) {
+    ordersList.innerHTML = list.map(function (o) {
       const done = o.status === 'accepted';
       return '' +
         '<div class="card order-card">' +
@@ -324,33 +412,26 @@
     }).join('');
   }
 
-  ordersList.addEventListener('click', function (event) {
+  ordersList.addEventListener('click', async function (event) {
     const btn = event.target.closest('[data-accept]');
     if (!btn) return;
-    acceptOrder(btn.getAttribute('data-accept'));
+    btn.disabled = true;
+    btn.textContent = 'Принимаем…';
+    try {
+      const order = await acceptOrderOnServer(btn.getAttribute('data-accept'));
+      sendTelegramNotification('✅ Заявка №' + order.id + ' принята\nАдрес: ' + order.address);
+      updateBadge();
+      renderAdmin();
+    } catch (e) {
+      window.alert('Не удалось принять заявку. ' + e.message);
+      btn.disabled = false;
+      btn.textContent = 'Принять';
+    }
   });
 
-  function acceptOrder(id) {
-    const list = loadOrders();
-    const order = list.find(function (o) { return o.id === id; });
-    if (!order || order.status === 'accepted') return;
-
-    order.status = 'accepted';
-    saveOrders(list);
-    updateBadge();
-    renderAdmin();
-
-    sendTelegramNotification(
-      '✅ Заявка №' + order.id + ' принята\nАдрес: ' + order.address
-    );
-  }
-
   btnClearAll.addEventListener('click', function () {
-    if (!window.confirm('Удалить все заявки? Действие необратимо.')) return;
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(CURRENT_KEY);
-    updateBadge();
-    renderAdmin();
+    window.alert('Заявки хранятся на общем сервере и не удаляются кнопкой. ' +
+      'Очистка на этом устройстве не влияет на другие компьютеры.');
   });
 
   /* =========================================================
@@ -377,24 +458,28 @@
   window.addEventListener('hashchange', handleHash);
 
   /* =========================================================
-     12. СИНХРОНИЗАЦИЯ МЕЖДУ ВКЛАДКАМИ
+     12. ПЕРИОДИЧЕСКОЕ ОБНОВЛЕНИЕ
      ========================================================= */
-  window.addEventListener('storage', function (event) {
-    if (event.key !== STORAGE_KEY) return;
+  setInterval(function () {
+    if (document.hidden) return;
     updateBadge();
-    if (currentScreen === 'status') refreshCurrentOrder(false);
     if (currentScreen === 'admin' && isAdminAuthed()) renderAdmin();
-  });
+    if (currentScreen === 'status') refreshCurrentOrder(false);
+  }, 20000);
 
   /* =========================================================
      13. СТАРТ
      ========================================================= */
-  function init() {
+  async function init() {
     updateBadge();
 
     const savedId = localStorage.getItem(CURRENT_KEY);
-    const savedOrder = savedId ? findOrder(savedId) : null;
-    if (savedOrder) renderStatus(savedOrder);
+    if (savedId) {
+      try {
+        const order = await fetchOrder(savedId);
+        renderStatus(order);
+      } catch (e) { /* заявки нет на сервере (например, старые локальные) */ }
+    }
 
     if (location.hash === '#admin') openAdmin();
     else if (location.hash === '#support') showScreen('support');
