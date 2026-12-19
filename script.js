@@ -1,4 +1,4 @@
-/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App (GET/POST) + офлайн-копия в localStorage. */
+/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App (GET/POST) + офлайн-копия в localStorage. Настройка Telegram-уведомлений — в админ-панели. */
 (function () {
   'use strict';
 
@@ -13,17 +13,14 @@
      Подключённый Web App:
        https://script.google.com/macros/s/AKfycbz9C5qu1rcW9Ej3SHRgSjdPnkw2x1dlOxCOWAJfD0pHLB_fzcsIiiKdcA06F7g6jV5U/exec
 
-     Как получить свой (подробно — в README.md репозитория):
-       1. Создайте Google Таблицу → «Расширения» → «Apps Script».
-       2. Вставьте туда код из файла apps-script/Code.gs.
-       3. Deploy → New deployment → Web app:
-            Execute as: Me (ваш аккаунт)
-            Who has access: Anyone
-       4. Скопируйте адрес вида
-            https://script.google.com/macros/s/<ID>/exec
+     Токен Telegram-бота и Chat ID хранятся НЕ здесь, а в свойствах
+     Apps Script (PropertiesService) и вводятся в админ-панели →
+     «Telegram-уведомления».
 
-     Формат ответа API: { "orders": [ { "id": "0001", "address": "…",
-                          "createdAt": "ISO-дата", "status": "pending" } ] }
+     Формат ответа API:
+       { "ok": true, "orders": [ { "id": "0001", "address": "…",
+         "createdAt": "ISO-дата", "status": "pending" } ],
+         "telegramConfigured": true|false }
 
      Если DB_URL вернуть в пустую строку, сайт работает только с
      localStorage — заявки видны лишь на этом устройстве.
@@ -48,18 +45,20 @@
   const OK_ICON   = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16 9.6"/></svg>';
 
   /* =========================================================
-     2. TELEGRAM-УВЕДОМЛЕНИЯ (ЗАГЛУШКА)
+     2. TELEGRAM-УВЕДОМЛЕНИЯ (ЗАГЛУШКА В БРАУЗЕРЕ)
      ---------------------------------------------------------
-     Реальная отправка из браузера не выполняется: токен в статичном
+     Реальная отправка из браузера НЕ выполняется: токен в статичном
      сайте увидел бы любой посетитель.
 
-     TODO: локальный Telegram-бот на ПК сможет раз в 10–20 секунд
-     делать GET на тот же DB_URL, находить заявки со status "pending"
-     и присылать уведомления в Telegram — токен тогда хранится только
-     на ПК и в браузер не попадает.
+     Реальные уведомления шлёт Google Apps Script (Code.gs): при
+     сохранении списка он находит новые заявки status "pending" и
+     отправляет их в Telegram. Токен и Chat ID вводятся в админ-панели
+     и хранятся в PropertiesService Apps Script.
+
+     Эта функция оставлена для локальной отладки — см. TODO ниже.
      ========================================================= */
   async function sendTelegramNotification(text) {
-    // TODO: настроить локально позже
+    // TODO: настроить локально позже (реальные уведомления — в Code.gs, не здесь)
     // const BOT_TOKEN = 'ВСТАВЬТЕ_ТОКЕН';
     // const CHAT_ID = 'ВСТАВЬТЕ_CHAT_ID';
     // await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
@@ -163,7 +162,8 @@
   }
 
   /* GET — читаем общий список заявок из Web App.
-     Параметр t — чтобы ни браузер, ни Apps Script не отдавали старый кеш. */
+     Параметр t — чтобы ни браузер, ни Apps Script не отдавали старый кеш.
+     Заодно запоминаем telegramConfigured (есть ли токен и Chat ID). */
   async function loadOrders() {
     if (!DB_URL) throw new Error('DB_URL не задан');
     const ctrl = new AbortController();
@@ -180,6 +180,10 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json().catch(function () { return null; });
       if (data && data.ok === false) throw new Error(data.error || 'Ошибка скрипта');
+      if (data && typeof data.telegramConfigured === 'boolean') {
+        telegramConfigured = data.telegramConfigured;
+        updateTelegramStatus();
+      }
       return data && Array.isArray(data.orders) ? data.orders : [];
     } finally {
       clearTimeout(timer);
@@ -205,6 +209,10 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json().catch(function () { return null; });
       if (data && data.ok === false) throw new Error(data.error || 'Ошибка скрипта');
+      if (data && typeof data.telegramConfigured === 'boolean') {
+        telegramConfigured = data.telegramConfigured;
+        updateTelegramStatus();
+      }
       return true;
     } finally {
       clearTimeout(timer);
@@ -214,8 +222,9 @@
   /* =========================================================
      4. СОСТОЯНИЕ
      ========================================================= */
-  let orders = loadLocal();   // кэш заявок для отрисовки
-  let offline = false;        // связь с общим хранилищем потеряна
+  let orders = loadLocal();       // кэш заявок для отрисовки
+  let offline = false;            // связь с общим хранилищем потеряна
+  let telegramConfigured = null;  // null — ещё не спрашивали сервер
 
   /* =========================================================
      5. ПЛАШКА СОСТОЯНИЯ СВЯЗИ
@@ -313,8 +322,175 @@
       syncing = false;
     }
 
+    updateTelegramStatus();
     refreshAll();
     return orders;
+  }
+
+  /* =========================================================
+     6.1 TELEGRAM-УВЕДОМЛЕНИЯ: БЛОК В АДМИН-ПАНЕЛИ
+     ---------------------------------------------------------
+     Токен и Chat ID вводятся в админке и отправляются в Apps Script
+     (действие saveTelegramSettings). В браузере и в localStorage они
+     не сохраняются. Сервер хранит их в PropertiesService.
+     ========================================================= */
+  let tgUi = null;
+
+  function tgStyles() {
+    if (document.getElementById('tgStyle')) return;
+    var st = document.createElement('style');
+    st.id = 'tgStyle';
+    st.textContent = [
+      '.tg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}',
+      '.tg-title{font-size:15px;font-weight:700;color:var(--primary,#0a4b8c)}',
+      '.tg-sub{font-size:12.5px;color:var(--muted,#64748b);margin-top:2px}',
+      '.tg-pill{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#eef2f6;color:#64748b;white-space:nowrap}',
+      '.tg-pill.pill-ok{background:#e8f6ee;color:#1a8f45}',
+      '#tgCard{margin-bottom:10px}',
+      '#tgCard .btn + .btn{margin-top:10px}'
+    ].join('');
+    document.head.appendChild(st);
+  }
+
+  function buildTelegramBlock() {
+    if (tgUi || !btnClearAll || !adminPanel) return tgUi;
+    tgStyles();
+
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'tgCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Telegram-уведомления</div>' +
+          '<div class="tg-sub">Новые заявки приходят в Telegram</div>' +
+        '</div>' +
+        '<span class="tg-pill" id="tgStatus">Проверяем…</span>' +
+      '</div>' +
+      '<label class="field-label" for="tgToken">Токен бота</label>' +
+      '<input class="field input-single" type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
+      '<label class="field-label" for="tgChat">Chat ID</label>' +
+      '<input class="field input-single" id="tgChat" placeholder="числовой id" inputmode="numeric" autocomplete="off" spellcheck="false">' +
+      '<p class="field-hint">Токен выдаёт @BotFather, Chat ID — бот @userinfobot. Хранятся только в Google Apps Script и в браузере не сохраняются.</p>' +
+      '<button type="button" class="btn btn-primary btn-block btn-sm" id="tgSave">Сохранить</button>' +
+      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="tgTest">Отправить тест</button>' +
+      '<p class="refresh-note" id="tgNote" aria-live="polite"></p>';
+
+    // Блок ставим перед кнопкой «Очистить всё»
+    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+
+    tgUi = {
+      card:   card,
+      status: card.querySelector('#tgStatus'),
+      token:  card.querySelector('#tgToken'),
+      chat:   card.querySelector('#tgChat'),
+      save:   card.querySelector('#tgSave'),
+      test:   card.querySelector('#tgTest'),
+      note:   card.querySelector('#tgNote')
+    };
+
+    tgUi.save.addEventListener('click', onTgSave);
+    tgUi.test.addEventListener('click', onTgTest);
+
+    updateTelegramStatus();
+    return tgUi;
+  }
+
+  function setTgNote(text, kind) {
+    if (!tgUi) return;
+    tgUi.note.textContent = text || '';
+    tgUi.note.style.color = kind === 'ok' ? '#1a8f45' : (kind === 'err' ? '#c62828' : '');
+  }
+
+  function updateTelegramStatus() {
+    if (!tgUi || !tgUi.status) return;
+    var el = tgUi.status;
+    if (telegramConfigured === true) {
+      el.textContent = 'Подключено';
+      el.classList.add('pill-ok');
+    } else if (telegramConfigured === false) {
+      el.textContent = 'Не настроено';
+      el.classList.remove('pill-ok');
+    } else {
+      el.textContent = 'Проверяем…';
+      el.classList.remove('pill-ok');
+    }
+  }
+
+  /* POST произвольного действия в Apps Script.
+     Content-Type text/plain — простой запрос без CORS-preflight. */
+  async function postAction(payload) {
+    if (!DB_URL) return { ok: false, error: 'Общее хранилище не настроено' };
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT);
+    try {
+      var res = await fetch(DB_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow',
+        signal: ctrl.signal
+      });
+      if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
+      var data = await res.json().catch(function () { return null; });
+      if (!data) return { ok: false, error: 'Пустой ответ сервера' };
+      if (typeof data.telegramConfigured === 'boolean') {
+        telegramConfigured = data.telegramConfigured;
+        updateTelegramStatus();
+      }
+      return data;
+    } catch (e) {
+      var msg = (e && e.name === 'AbortError') ? 'Сервер не ответил (таймаут)' : 'Нет связи с сервером';
+      return { ok: false, error: msg };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function onTgSave() {
+    if (!tgUi) return;
+    var token = tgUi.token.value.trim();
+    var chatId = tgUi.chat.value.trim();
+
+    if (!token && !chatId) {
+      setTgNote('Введите токен бота и Chat ID.', 'err');
+      return;
+    }
+
+    var label = tgUi.save.textContent;
+    tgUi.save.disabled = true;
+    tgUi.save.textContent = 'Сохраняем…';
+    setTgNote('');
+
+    var res = await postAction({ action: 'saveTelegramSettings', token: token, chatId: chatId });
+
+    tgUi.save.disabled = false;
+    tgUi.save.textContent = label;
+
+    if (res && res.ok) {
+      updateTelegramStatus();
+      tgUi.token.value = '';
+      tgUi.chat.value = '';
+      setTgNote(telegramConfigured ? 'Сохранено — уведомления включены.' : 'Сохранено. Укажите и токен, и Chat ID.', 'ok');
+    } else {
+      setTgNote('Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+  }
+
+  async function onTgTest() {
+    if (!tgUi) return;
+    var label = tgUi.test.textContent;
+    tgUi.test.disabled = true;
+    tgUi.test.textContent = 'Отправляем…';
+    setTgNote('');
+
+    var res = await postAction({ action: 'testTelegram' });
+
+    tgUi.test.disabled = false;
+    tgUi.test.textContent = label;
+
+    if (res && res.ok) setTgNote('Тест отправлен — проверьте Telegram.', 'ok');
+    else setTgNote('Не отправлено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
   }
 
   /* =========================================================
@@ -485,7 +661,7 @@
     btnSubmit.textContent = label;
     btnSubmit.disabled = addressInput.value.trim().length < 5;
 
-    // 2) Отправляем в общий список
+    // 2) Отправляем в общий список (уведомление в Telegram шлёт Apps Script)
     if (DB_URL) await syncOrders();
   });
 
@@ -584,8 +760,13 @@
     adminLogin.classList.toggle('hidden', authed);
     adminPanel.classList.toggle('hidden', !authed);
     adminError.classList.add('hidden');
-    if (authed) renderAdmin();
-    else adminPassword.focus();
+    if (authed) {
+      buildTelegramBlock();
+      renderAdmin();
+      updateTelegramStatus();
+    } else {
+      adminPassword.focus();
+    }
   }
 
   function tryAdminLogin() {
