@@ -10,7 +10,10 @@
      DB_URL — адрес Web App из Google Apps Script (мини-API поверх
      Google Таблицы). Один адрес на все устройства.
 
-     Как получить (подробно — в README.md репозитория):
+     Подключённый Web App:
+       https://script.google.com/macros/s/AKfycbz9C5qu1rcW9Ej3SHRgSjdPnkw2x1dlOxCOWAJfD0pHLB_fzcsIiiKdcA06F7g6jV5U/exec
+
+     Как получить свой (подробно — в README.md репозитория):
        1. Создайте Google Таблицу → «Расширения» → «Apps Script».
        2. Вставьте туда код из файла apps-script/Code.gs.
        3. Deploy → New deployment → Web app:
@@ -22,10 +25,10 @@
      Формат ответа API: { "orders": [ { "id": "0001", "address": "…",
                           "createdAt": "ISO-дата", "status": "pending" } ] }
 
-     Пока DB_URL пуст, сайт работает только с localStorage — заявки
-     видны лишь на этом устройстве.
+     Если DB_URL вернуть в пустую строку, сайт работает только с
+     localStorage — заявки видны лишь на этом устройстве.
      --------------------------------------------------------- */
-  const DB_URL = '';
+  const DB_URL = 'https://script.google.com/macros/s/AKfycbz9C5qu1rcW9Ej3SHRgSjdPnkw2x1dlOxCOWAJfD0pHLB_fzcsIiiKdcA06F7g6jV5U/exec';
 
   const ADMIN_PASSWORD = 'admin';   // Пароль админ-панели
   const LOGO_TAPS      = 5;         // 5 быстрых нажатий по логотипу → админка
