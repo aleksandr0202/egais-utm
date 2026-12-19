@@ -1,29 +1,42 @@
 /**
  * ЕГАИС УТМ — мини-API поверх Google Таблицы (Google Apps Script).
  *
- * Как установить — в README.md репозитория egais-utm. Коротко:
+ * Установка:
  *   1. Google Таблица → Расширения → Apps Script.
- *   2. Удалить заготовку и вставить этот файл целиком.
- *   3. Deploy → New deployment → Web app:
- *        Execute as: Me (ваш аккаунт)
- *        Who has access: Anyone
- *   4. Скопировать адрес, оканчивающийся на /exec, и вставить его
- *      в DB_URL в script.js сайта.
+ *   2. Вставить этот файл целиком, сохранить.
+ *   3. Deploy → Manage deployments → ✎ → Version: New version → Deploy
+ *      (Execute as: Me, Who has access: Anyone).
+ *   4. Адрес Web App указан в script.js (DB_URL).
  *
  * API:
- *   GET  /exec                     → { "ok": true, "orders": [ … ] }
- *   POST /exec   тело: {"orders": [ … ]}   → заменяет все строки листа,
- *                                    → { "ok": true, "count": N, "orders": [ … ] }
+ *   GET  /exec → { ok, orders: [...], telegramConfigured: true|false }
+ *   POST /exec  { orders: [...] }                 — сохранить список заявок
+ *   POST /exec  { action: 'saveTelegramSettings', token, chatId } — сохранить настройки Telegram
+ *   POST /exec  { action: 'testTelegram' }        — тестовое сообщение
  *
- * Тело POST приходит как text/plain (без CORS-preflight), поэтому
- * разбирается вручную через JSON.parse(e.postData.contents).
+ * Токен бота и Chat ID хранятся в свойствах скрипта (PropertiesService),
+ * в коде и в браузере их нет. Наружу (в doGet) они не возвращаются.
  */
 
 var SHEET_NAME = 'orders';
 var HEADERS = ['id', 'address', 'createdAt', 'status', 'acceptedAt'];
 
+var PROP_TOKEN = 'BOT_TOKEN';
+var PROP_CHAT  = 'CHAT_ID';
+
+var ADMIN_URL = 'https://aleksandr0202.github.io/egais-utm/#admin';
+var TEST_TEXT = '✅ Тест связи ЕГАИС УТМ работает';
+
+/* ---------------------------------------------------------
+   doGet / doPost
+   --------------------------------------------------------- */
+
 function doGet() {
-  return jsonOut({ ok: true, orders: readOrders() });
+  return jsonOut({
+    ok: true,
+    orders: readOrders(),
+    telegramConfigured: isTelegramConfigured_()
+  });
 }
 
 function doPost(e) {
@@ -34,19 +47,183 @@ function doPost(e) {
     var raw = (e && e.postData && e.postData.contents) || '';
     var data = {};
     try { data = JSON.parse(raw || '{}'); } catch (err) { data = {}; }
+    data = data || {};
 
-    if (!data || !Array.isArray(data.orders)) {
+    // Настройки Telegram из админ-панели
+    if (data.action === 'saveTelegramSettings') return saveTelegramSettings_(data);
+    if (data.action === 'testTelegram') return testTelegram_();
+
+    // Обычное сохранение списка заявок
+    if (!Array.isArray(data.orders)) {
       return jsonOut({ ok: false, error: 'Ожидается JSON вида {"orders": [...]}' });
     }
 
+    // 1) Запоминаем id заявок, которые уже были в таблице
+    var before = readOrders();
+    var oldIds = {};
+    for (var i = 0; i < before.length; i++) oldIds[String(before[i].id)] = true;
+
+    // 2) Записываем новый список
     writeOrders(data.orders);
-    return jsonOut({ ok: true, count: data.orders.length, orders: readOrders() });
+
+    // 3) Ищем новые заявки со статусом pending
+    var after = readOrders();
+    var fresh = [];
+    for (var j = 0; j < after.length; j++) {
+      if (after[j].status === 'pending' && !oldIds[String(after[j].id)]) fresh.push(after[j]);
+    }
+
+    // 4) Уведомляем Telegram (ошибки не должны ломать сохранение)
+    if (fresh.length) {
+      try { notifyNewOrders_(fresh); } catch (errTg) { /* заявка уже сохранена */ }
+    }
+
+    return jsonOut({
+      ok: true,
+      count: data.orders.length,
+      orders: after,
+      telegramConfigured: isTelegramConfigured_()
+    });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   } finally {
     try { lock.releaseLock(); } catch (e2) {}
   }
 }
+
+/* ---------------------------------------------------------
+   Настройки Telegram (PropertiesService)
+   --------------------------------------------------------- */
+
+function props_() {
+  return PropertiesService.getScriptProperties();
+}
+
+function getTelegramConfig_() {
+  var p = props_();
+  return {
+    token: (p.getProperty(PROP_TOKEN) || '').trim(),
+    chatId: (p.getProperty(PROP_CHAT) || '').trim()
+  };
+}
+
+function isTelegramConfigured_() {
+  var c = getTelegramConfig_();
+  return !!(c.token && c.chatId);
+}
+
+/**
+ * Сохранение токена и Chat ID из админ-панели.
+ * Пустые значения не затирают уже сохранённые. clear:true — очистить оба.
+ */
+function saveTelegramSettings_(data) {
+  var p = props_();
+
+  if (data.clear === true) {
+    p.deleteProperty(PROP_TOKEN);
+    p.deleteProperty(PROP_CHAT);
+    return jsonOut({ ok: true, telegramConfigured: false, cleared: true });
+  }
+
+  var token = data.token == null ? '' : String(data.token).trim();
+  var chatId = data.chatId == null ? '' : String(data.chatId).trim();
+
+  if (token) p.setProperty(PROP_TOKEN, token);
+  if (chatId) p.setProperty(PROP_CHAT, chatId);
+
+  return jsonOut({ ok: true, telegramConfigured: isTelegramConfigured_() });
+}
+
+/** Тестовое сообщение «✅ Тест связи ЕГАИС УТМ работает». */
+function testTelegram_() {
+  var cfg = getTelegramConfig_();
+  if (!cfg.token || !cfg.chatId) {
+    return jsonOut({ ok: false, error: 'Telegram не настроен: сохраните токен и Chat ID.' });
+  }
+  var res = sendTelegram_(cfg.token, cfg.chatId, TEST_TEXT, null);
+  if (res.ok) return jsonOut({ ok: true });
+  return jsonOut({ ok: false, error: res.error || 'Не удалось отправить сообщение' });
+}
+
+/**
+ * Отправка сообщения в Telegram.
+ * replyMarkup — объект reply_markup (например inline_keyboard) или null.
+ * Возвращает { ok: true } или { ok: false, error: '…' }.
+ */
+function sendTelegram_(token, chatId, html, replyMarkup) {
+  try {
+    var payload = {
+      chat_id: chatId,
+      text: html,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true
+    };
+    if (replyMarkup) payload.reply_markup = replyMarkup;
+
+    var resp = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+
+    var code = resp.getResponseCode();
+    var body = resp.getContentText();
+    var json = null;
+    try { json = JSON.parse(body); } catch (err) { json = null; }
+
+    if (code >= 200 && code < 300 && json && json.ok) return { ok: true };
+    var desc = (json && json.description) ? json.description : ('HTTP ' + code);
+    return { ok: false, error: desc };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/** Уведомления по новым заявкам. */
+function notifyNewOrders_(list) {
+  var cfg = getTelegramConfig_();
+  if (!cfg.token || !cfg.chatId) return;
+
+  for (var i = 0; i < list.length; i++) {
+    var o = list[i] || {};
+
+    var text = '🆕 <b>Новая заявка №' + escapeHtml_(o.id) + '</b>\n' +
+               'Адрес: ' + escapeHtml_(o.address) + '\n' +
+               'Время: ' + escapeHtml_(formatRu_(o.createdAt));
+
+    var markup = {
+      inline_keyboard: [[
+        { text: 'Открыть админ-панель', url: ADMIN_URL }
+      ]]
+    };
+
+    try { sendTelegram_(cfg.token, cfg.chatId, text, markup); } catch (err) { /* не мешаем */ }
+  }
+}
+
+/** Экранирование HTML для parse_mode: 'HTML' (&, <, >). */
+function escapeHtml_(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/** Время заявки по Москве: дд.мм.гггг ЧЧ:ММ */
+function formatRu_(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso == null ? '' : iso);
+  try {
+    return Utilities.formatDate(d, 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
+  } catch (err) {
+    return d.toISOString();
+  }
+}
+
+/* ---------------------------------------------------------
+   Лист orders
+   --------------------------------------------------------- */
 
 /** Лист 'orders' с шапкой; создаётся при первом обращении. */
 function getSheet() {
