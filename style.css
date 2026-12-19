@@ -127,8 +127,6 @@ button { font: inherit; }
 .feature-title { font-weight: 600; font-size: 14px; }
 .feature-text { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 
-.note { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 12px 2px 0; }
-
 /* ---------- Кнопки ---------- */
 .btn {
   display: inline-flex;
@@ -143,6 +141,7 @@ button { font: inherit; }
   font-weight: 600;
   cursor: pointer;
   user-select: none;
+  text-decoration: none;
   -webkit-tap-highlight-color: transparent;
   transition: transform .12s ease, background .18s ease, box-shadow .18s ease, opacity .18s ease;
 }
@@ -227,6 +226,44 @@ button { font: inherit; }
 .detail-row dt { color: var(--muted); flex: none; }
 .detail-row dd { margin: 0; font-weight: 600; text-align: right; word-break: break-word; color: #22303e; }
 .refresh-note { min-height: 18px; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); text-align: center; }
+
+/* ---------- Техническая поддержка ---------- */
+.support-card {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 12px;
+}
+.support-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: #e8f1fb;
+}
+.support-body { flex: 1; min-width: 0; }
+.support-title { font-weight: 700; font-size: 15px; color: var(--primary); }
+.support-text { font-size: 13px; color: var(--muted); margin: 4px 0 12px; }
+
+.support-lead {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 12px;
+  background: #e8f1fb;
+  margin-bottom: 16px;
+}
+.support-lead-icon { flex: none; display: grid; place-items: center; color: var(--primary); }
+.support-lead-title { font-weight: 700; font-size: 15.5px; color: var(--primary); }
+.support-lead-text { font-size: 13px; color: #3f4f5f; margin-top: 3px; }
+.support-hint { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+
+.detail-row dd a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.detail-row dd a:hover { text-decoration: underline; }
 
 /* ---------- Админ-панель ---------- */
 .admin-summary {
