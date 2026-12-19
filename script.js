@@ -1,4 +1,4 @@
-/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий JSON (GET/PUT) + localStorage. */
+/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App (GET/POST) + офлайн-копия в localStorage. */
 (function () {
   'use strict';
 
@@ -7,16 +7,23 @@
      ========================================================= */
 
   /* ---------------------------------------------------------
-     DB_URL — адрес ОБЩЕГО JSON-документа, одного на все устройства.
-     Формат документа: { "orders": [ { "id": "0001", "address": "…",
-                         "createdAt": "ISO-дата", "status": "pending" } ] }
+     DB_URL — адрес Web App из Google Apps Script (мини-API поверх
+     Google Таблицы). Один адрес на все устройства.
 
-     Подходит любой REST-сервис с GET и PUT (Content-Type: application/json):
-       • JSONBlob — https://jsonblob.com/api/jsonBlob/<ИДЕНТИФИКАТОР>
-       • Pantry   — https://getpantry.cloud/apiv1/pantry/<PANTRY_ID>/basket/orders
+     Как получить (подробно — в README.md репозитория):
+       1. Создайте Google Таблицу → «Расширения» → «Apps Script».
+       2. Вставьте туда код из файла apps-script/Code.gs.
+       3. Deploy → New deployment → Web app:
+            Execute as: Me (ваш аккаунт)
+            Who has access: Anyone
+       4. Скопируйте адрес вида
+            https://script.google.com/macros/s/<ID>/exec
 
-     Вставьте адрес вместо пустой строки. Пока DB_URL пуст, сайт работает
-     только с localStorage — заявки видны лишь на этом устройстве.
+     Формат ответа API: { "orders": [ { "id": "0001", "address": "…",
+                          "createdAt": "ISO-дата", "status": "pending" } ] }
+
+     Пока DB_URL пуст, сайт работает только с localStorage — заявки
+     видны лишь на этом устройстве.
      --------------------------------------------------------- */
   const DB_URL = '';
 
@@ -27,7 +34,7 @@
   const CURRENT_KEY    = 'egais_current_order'; // номер последней заявки
   const ADMIN_SESSION  = 'egais_admin_session'; // вход в админку на время вкладки
 
-  const NET_TIMEOUT = 8000;   // мс: сколько ждём ответа общего хранилища
+  const NET_TIMEOUT = 12000;  // мс: сколько ждём ответа Apps Script (холодный старт бывает 2–4 с)
   const SYNC_EVERY  = 30000;  // мс: как часто подтягиваем изменения
 
   const CLOCK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -44,7 +51,7 @@
      сайте увидел бы любой посетитель.
 
      TODO: локальный Telegram-бот на ПК сможет раз в 10–20 секунд
-     опрашивать тот же DB_URL (GET), находить заявки со status "pending"
+     делать GET на тот же DB_URL, находить заявки со status "pending"
      и присылать уведомления в Telegram — токен тогда хранится только
      на ПК и в браузер не попадает.
      ========================================================= */
@@ -61,7 +68,7 @@
   }
 
   /* =========================================================
-     3. ХРАНИЛИЩЕ: ОБЩИЙ JSON (GET/PUT) + ЛОКАЛЬНАЯ КОПИЯ
+     3. ХРАНИЛИЩЕ: ОБЩИЙ СПИСОК (Google Apps Script) + ЛОКАЛЬНАЯ КОПИЯ
      ========================================================= */
 
   function loadLocal() {
@@ -152,41 +159,49 @@
     return String(max + 1).padStart(4, '0').slice(-4);
   }
 
-  /* GET — читаем общий JSON-документ и возвращаем массив заявок */
+  /* GET — читаем общий список заявок из Web App.
+     Параметр t — чтобы ни браузер, ни Apps Script не отдавали старый кеш. */
   async function loadOrders() {
     if (!DB_URL) throw new Error('DB_URL не задан');
     const ctrl = new AbortController();
     const timer = setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT);
     try {
-      const res = await fetch(DB_URL, {
+      const url = DB_URL + (DB_URL.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
+      const res = await fetch(url, {
         method: 'GET',
         headers: { 'Accept': 'application/json' },
         cache: 'no-store',
+        redirect: 'follow',
         signal: ctrl.signal
       });
-      // Pantry отвечает 400/404, пока корзина ещё не создана — считаем список пустым
-      if (res.status === 400 || res.status === 404) return [];
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json().catch(function () { return null; });
+      if (data && data.ok === false) throw new Error(data.error || 'Ошибка скрипта');
       return data && Array.isArray(data.orders) ? data.orders : [];
     } finally {
       clearTimeout(timer);
     }
   }
 
-  /* PUT — сохраняем весь список заявок в общий JSON-документ */
+  /* POST — отправляем весь список заявок в Web App.
+     Важно: Content-Type text/plain, а не application/json — это «простой»
+     запрос без CORS-preflight (Apps Script не отвечает на OPTIONS и не
+     поддерживает PUT). Тело — JSON-текст, скрипт разбирает его сам. */
   async function saveOrders(list) {
     if (!DB_URL) throw new Error('DB_URL не задан');
     const ctrl = new AbortController();
     const timer = setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT);
     try {
       const res = await fetch(DB_URL, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ orders: list }),
+        redirect: 'follow',
         signal: ctrl.signal
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json().catch(function () { return null; });
+      if (data && data.ok === false) throw new Error(data.error || 'Ошибка скрипта');
       return true;
     } finally {
       clearTimeout(timer);
@@ -467,7 +482,7 @@
     btnSubmit.textContent = label;
     btnSubmit.disabled = addressInput.value.trim().length < 5;
 
-    // 2) Отправляем в общий JSON
+    // 2) Отправляем в общий список
     if (DB_URL) await syncOrders();
   });
 
