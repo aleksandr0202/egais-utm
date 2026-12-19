@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a4b8c">
-  <meta name="description" content="ЕГАИС УТМ — приём накладных. Демонстрационная имитация интерфейса.">
+  <meta name="description" content="ЕГАИС УТМ — приём накладных: заявка онлайн и контроль статуса.">
   <title>ЕГАИС УТМ — Приём накладных</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230a4b8c' d='M12 1.8 4 4.8v6.4c0 5.1 3.4 9.5 8 11 4.6-1.5 8-5.9 8-11V4.8z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -68,7 +68,21 @@
       </div>
     </div>
 
-    <p class="note">Сайт является демонстрационной имитацией интерфейса. Реальный обмен документами с системой ЕГАИС не выполняется.</p>
+    <div class="card support-card">
+      <div class="support-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 13a8 8 0 0 1 16 0"/>
+          <path d="M4 13v3a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2z"/>
+          <path d="M20 13v3a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2z"/>
+          <path d="M17 18v1a2 2 0 0 1-2 2h-3"/>
+        </svg>
+      </div>
+      <div class="support-body">
+        <div class="support-title">Нужна помощь?</div>
+        <div class="support-text">Специалисты технической поддержки помогут с оформлением заявки и приёмом накладных.</div>
+        <button type="button" class="btn btn-ghost btn-block" id="btnSupport">Техническая поддержка</button>
+      </div>
+    </div>
   </section>
 
   <!-- Экран 2. Форма заявки -->
@@ -119,6 +133,44 @@
     </div>
   </section>
 
+  <!-- Экран поддержки -->
+  <section class="screen" id="screen-support">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="btnSupportBack" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="screen-title">Техническая поддержка</h2>
+    </div>
+
+    <div class="card">
+      <div class="support-lead">
+        <div class="support-lead-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 13a8 8 0 0 1 16 0"/>
+            <path d="M4 13v3a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2z"/>
+            <path d="M20 13v3a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2z"/>
+            <path d="M17 18v1a2 2 0 0 1-2 2h-3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="support-lead-title">Мы на связи</div>
+          <div class="support-lead-text">Обратитесь удобным способом — ответим и поможем с приёмом накладных.</div>
+        </div>
+      </div>
+
+      <dl class="details">
+        <div class="detail-row"><dt>Телефон</dt><dd><a href="tel:+78000000000">8 800 000-00-00</a></dd></div>
+        <div class="detail-row"><dt>Электронная почта</dt><dd><a href="mailto:support@example.ru">support@example.ru</a></dd></div>
+        <div class="detail-row"><dt>Режим работы</dt><dd>Пн–Пт, 9:00–18:00 (МСК)</dd></div>
+        <div class="detail-row"><dt>Время ответа</dt><dd>до 15 минут</dd></div>
+      </dl>
+
+      <a class="btn btn-primary btn-block" href="tel:+78000000000">Позвонить в поддержку</a>
+      <a class="btn btn-ghost btn-block" href="mailto:support@example.ru">Написать на почту</a>
+      <p class="support-hint">При обращении по телефону или почте укажите номер заявки — так мы быстрее найдём её в системе.</p>
+    </div>
+  </section>
+
   <!-- Скрытая админ-панель (#admin или 5 нажатий по логотипу) -->
   <section class="screen" id="screen-admin">
     <div class="screen-head">
@@ -150,7 +202,7 @@
 
 </main>
 
-<footer class="app-footer">© ЕГАИС УТМ · Имитация интерфейса</footer>
+<footer class="app-footer">© ЕГАИС УТМ</footer>
 
 <script src="script.js"></script>
 </body>
