@@ -1,4 +1,4 @@
-/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App (GET/POST) + офлайн-копия в localStorage. Настройка Telegram и ИИ (ЕГАИС-Гид) — в админ-панели. */
+/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App (GET/POST) + офлайн-копия в localStorage. Настройка Telegram и ИИ-консультанта — в админ-панели. */
 (function () {
   'use strict';
 
@@ -24,7 +24,7 @@
   const STORAGE_KEY    = 'egais_orders';        // локальная копия заявок
   const CURRENT_KEY    = 'egais_current_order'; // номер последней заявки
   const ADMIN_SESSION  = 'egais_admin_session'; // вход в админку на время вкладки
-  const AI_CHAT_KEY    = 'egais_ai_chat';       // история чата ЕГАИС-Гид
+  const AI_CHAT_KEY    = 'egais_ai_chat';       // история чата ИИ-консультанта
   const AI_CHAT_MAX    = 20;                    // максимум сообщений в истории
 
   const NET_TIMEOUT = 12000;  // мс: ответ Apps Script (холодный старт 2–4 с)
@@ -35,7 +35,9 @@
      Ключ API здесь не хранится: он уходит в Apps Script и лежит в ScriptProperties. */
   const AI_URL_DEFAULT    = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
   const AI_MODEL_DEFAULT  = 'GigaChat/GigaChat-4-708B-A41';
-  const AI_PROMPT_DEFAULT = 'Ты — ЕГАИС-Гид, вежливый технический ИИ-консультант по ЕГАИС УТМ. Отвечай на русском, кратко и по шагам. Не выдумывай факты; если вопрос требует реального доступа к системе ЕГАИС, честно скажи, что это демо-консультант и предложи обратиться в техподдержку';
+  const AI_PROMPT_DEFAULT = 'Ты — вежливый и умный ИИ-консультант на сайте. Отвечай на русском языке, кратко, понятно и по делу на любые вопросы пользователя. Если не знаешь точного ответа — честно скажи об этом. Не ограничивайся темой ЕГАИС и УТМ; при вопросах о сайте и поддержке подскажи обратиться к кнопке «Техническая поддержка».';
+
+  const AI_GREETING = 'Здравствуйте! Я ИИ-консультант. Чем могу помочь?';
 
   const CLOCK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const CHECK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16 9.6"/></svg>';
@@ -531,12 +533,16 @@
 
   async function onAiSave() {
     if (!aiUi) return;
+    var promptText = aiUi.prompt.value.trim();
+
     var payload = {
       action: 'saveAiSettings',
       aiUrl: aiUi.url.value.trim(),
       aiKey: aiUi.key.value.trim(),
       aiModel: aiUi.model.value.trim(),
-      aiSystemPrompt: aiUi.prompt.value
+      /* Пустое поле → Apps Script сотрёт сохранённый промпт,
+         и ИИ будет работать с актуальным промптом по умолчанию. */
+      aiSystemPrompt: promptText
     };
 
     var label = aiUi.save.textContent;
@@ -552,6 +558,9 @@
     if (res && res.ok) {
       updateAiStatus();
       aiUi.key.value = '';
+      if (!promptText) {
+        aiUi.prompt.value = AI_PROMPT_DEFAULT;
+      }
       setNote(aiUi.note, aiConfigured ? 'Сохранено — ИИ подключён.' : 'Сохранено. Укажите API-ключ.', 'ok');
     } else {
       setNote(aiUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
@@ -816,7 +825,7 @@
   btnNewOrder.addEventListener('click', openForm);
 
   /* =========================================================
-     13. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА И ЕГАИС-ГИД
+     13. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА И ИИ-КОНСУЛЬТАНТ
      ========================================================= */
   function openModal(id) {
     var m = $(id);
@@ -849,7 +858,7 @@
     if (e.key === 'Escape') { closeModal('aiModal'); closeModal('supportModal'); }
   });
 
-  /* --- чат ЕГАИС-Гид: история в localStorage, максимум 20 сообщений --- */
+  /* --- чат ИИ-консультанта: история в localStorage, максимум 20 сообщений --- */
   let chatHistory = [];
   let chatBusy = false;
 
@@ -872,7 +881,7 @@
     const box = $('aiMessages');
     if (!box) return;
     if (!chatHistory.length) {
-      box.innerHTML = '<div class="bubble bubble-ai">Здравствуйте! Я ЕГАИС-Гид — помогу разобраться с приёмом накладных, ошибками УТМ и подключением. Задайте вопрос или выберите подсказку ниже.</div>';
+      box.innerHTML = '<div class="bubble bubble-ai">' + esc(AI_GREETING) + '</div>';
       return;
     }
     box.innerHTML = chatHistory.map(function (m) {
