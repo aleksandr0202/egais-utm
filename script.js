@@ -1,4 +1,4 @@
-/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App (GET/POST) + офлайн-копия в localStorage. Настройка Telegram-уведомлений — в админ-панели. */
+/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App (GET/POST) + офлайн-копия в localStorage. Настройка Telegram и ИИ (ЕГАИС-Гид) — в админ-панели. */
 (function () {
   'use strict';
 
@@ -13,17 +13,8 @@
      Подключённый Web App:
        https://script.google.com/macros/s/AKfycbz9C5qu1rcW9Ej3SHRgSjdPnkw2x1dlOxCOWAJfD0pHLB_fzcsIiiKdcA06F7g6jV5U/exec
 
-     Токен Telegram-бота и Chat ID хранятся НЕ здесь, а в свойствах
-     Apps Script (PropertiesService) и вводятся в админ-панели →
-     «Telegram-уведомления».
-
-     Формат ответа API:
-       { "ok": true, "orders": [ { "id": "0001", "address": "…",
-         "createdAt": "ISO-дата", "status": "pending" } ],
-         "telegramConfigured": true|false }
-
-     Если DB_URL вернуть в пустую строку, сайт работает только с
-     localStorage — заявки видны лишь на этом устройстве.
+     Секреты (BOT_TOKEN, CHAT_ID, AI_KEY) хранятся НЕ здесь, а в
+     PropertiesService Apps Script и вводятся в админ-панели.
      --------------------------------------------------------- */
   const DB_URL = 'https://script.google.com/macros/s/AKfycbz9C5qu1rcW9Ej3SHRgSjdPnkw2x1dlOxCOWAJfD0pHLB_fzcsIiiKdcA06F7g6jV5U/exec';
 
@@ -33,9 +24,18 @@
   const STORAGE_KEY    = 'egais_orders';        // локальная копия заявок
   const CURRENT_KEY    = 'egais_current_order'; // номер последней заявки
   const ADMIN_SESSION  = 'egais_admin_session'; // вход в админку на время вкладки
+  const AI_CHAT_KEY    = 'egais_ai_chat';       // история чата ЕГАИС-Гид
+  const AI_CHAT_MAX    = 20;                    // максимум сообщений в истории
 
-  const NET_TIMEOUT = 12000;  // мс: сколько ждём ответа Apps Script (холодный старт бывает 2–4 с)
+  const NET_TIMEOUT = 12000;  // мс: ответ Apps Script (холодный старт 2–4 с)
+  const AI_TIMEOUT  = 45000;  // мс: ответ ИИ через Apps Script
   const SYNC_EVERY  = 30000;  // мс: как часто подтягиваем изменения
+
+  /* Настройки ИИ по умолчанию — только для показа в полях админки.
+     Ключ API здесь не хранится: он уходит в Apps Script и лежит в ScriptProperties. */
+  const AI_URL_DEFAULT    = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
+  const AI_MODEL_DEFAULT  = 'GigaChat/GigaChat-4-708B-A41';
+  const AI_PROMPT_DEFAULT = 'Ты — ЕГАИС-Гид, вежливый технический ИИ-консультант по ЕГАИС УТМ. Отвечай на русском, кратко и по шагам. Не выдумывай факты; если вопрос требует реального доступа к системе ЕГАИС, честно скажи, что это демо-консультант и предложи обратиться в техподдержку';
 
   const CLOCK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const CHECK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.7 2.7L16 9.6"/></svg>';
@@ -161,9 +161,21 @@
     return String(max + 1).padStart(4, '0').slice(-4);
   }
 
+  /* Флаги «настроено ли» из ответа Apps Script — ключи не приходят. */
+  function applyFlags(data) {
+    if (!data) return;
+    if (typeof data.telegramConfigured === 'boolean') {
+      telegramConfigured = data.telegramConfigured;
+      updateTelegramStatus();
+    }
+    if (typeof data.aiConfigured === 'boolean') {
+      aiConfigured = data.aiConfigured;
+      updateAiStatus();
+    }
+  }
+
   /* GET — читаем общий список заявок из Web App.
-     Параметр t — чтобы ни браузер, ни Apps Script не отдавали старый кеш.
-     Заодно запоминаем telegramConfigured (есть ли токен и Chat ID). */
+     Параметр t — чтобы ни браузер, ни Apps Script не отдавали старый кеш. */
   async function loadOrders() {
     if (!DB_URL) throw new Error('DB_URL не задан');
     const ctrl = new AbortController();
@@ -180,10 +192,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json().catch(function () { return null; });
       if (data && data.ok === false) throw new Error(data.error || 'Ошибка скрипта');
-      if (data && typeof data.telegramConfigured === 'boolean') {
-        telegramConfigured = data.telegramConfigured;
-        updateTelegramStatus();
-      }
+      applyFlags(data);
       return data && Array.isArray(data.orders) ? data.orders : [];
     } finally {
       clearTimeout(timer);
@@ -209,10 +218,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json().catch(function () { return null; });
       if (data && data.ok === false) throw new Error(data.error || 'Ошибка скрипта');
-      if (data && typeof data.telegramConfigured === 'boolean') {
-        telegramConfigured = data.telegramConfigured;
-        updateTelegramStatus();
-      }
+      applyFlags(data);
       return true;
     } finally {
       clearTimeout(timer);
@@ -222,9 +228,10 @@
   /* =========================================================
      4. СОСТОЯНИЕ
      ========================================================= */
-  let orders = loadLocal();       // кэш заявок для отрисовки
-  let offline = false;            // связь с общим хранилищем потеряна
-  let telegramConfigured = null;  // null — ещё не спрашивали сервер
+  let orders = loadLocal();        // кэш заявок для отрисовки
+  let offline = false;             // связь с общим хранилищем потеряна
+  let telegramConfigured = null;   // null — ещё не спрашивали сервер
+  let aiConfigured = null;         // null — ещё не спрашивали сервер
 
   /* =========================================================
      5. ПЛАШКА СОСТОЯНИЯ СВЯЗИ
@@ -323,38 +330,50 @@
     }
 
     updateTelegramStatus();
+    updateAiStatus();
     refreshAll();
     return orders;
   }
 
   /* =========================================================
-     6.1 TELEGRAM-УВЕДОМЛЕНИЯ: БЛОК В АДМИН-ПАНЕЛИ
+     6.1 ОБЩИЕ ДЕЙСТВИЯ В APPS SCRIPT
+     ========================================================= */
+  async function postAction(payload, timeoutMs) {
+    if (!DB_URL) return { ok: false, error: 'Общее хранилище не настроено' };
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || NET_TIMEOUT);
+    try {
+      var res = await fetch(DB_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow',
+        signal: ctrl.signal
+      });
+      if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
+      var data = await res.json().catch(function () { return null; });
+      if (!data) return { ok: false, error: 'Пустой ответ сервера' };
+      applyFlags(data);
+      return data;
+    } catch (e) {
+      var msg = (e && e.name === 'AbortError') ? 'Сервер не ответил (таймаут)' : 'Нет связи с сервером';
+      return { ok: false, error: msg };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* =========================================================
+     6.2 БЛОКИ АДМИН-ПАНЕЛИ (Telegram + ИИ)
      ---------------------------------------------------------
-     Токен и Chat ID вводятся в админке и отправляются в Apps Script
-     (действие saveTelegramSettings). В браузере и в localStorage они
-     не сохраняются. Сервер хранит их в PropertiesService.
+     Строятся из JS перед кнопкой «Очистить всё». Токены в браузере
+     не сохраняются: уходят POST-запросом в Apps Script.
      ========================================================= */
   let tgUi = null;
-
-  function tgStyles() {
-    if (document.getElementById('tgStyle')) return;
-    var st = document.createElement('style');
-    st.id = 'tgStyle';
-    st.textContent = [
-      '.tg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}',
-      '.tg-title{font-size:15px;font-weight:700;color:var(--primary,#0a4b8c)}',
-      '.tg-sub{font-size:12.5px;color:var(--muted,#64748b);margin-top:2px}',
-      '.tg-pill{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#eef2f6;color:#64748b;white-space:nowrap}',
-      '.tg-pill.pill-ok{background:#e8f6ee;color:#1a8f45}',
-      '#tgCard{margin-bottom:10px}',
-      '#tgCard .btn + .btn{margin-top:10px}'
-    ].join('');
-    document.head.appendChild(st);
-  }
+  let aiUi = null;
 
   function buildTelegramBlock() {
     if (tgUi || !btnClearAll || !adminPanel) return tgUi;
-    tgStyles();
 
     var card = document.createElement('div');
     card.className = 'card';
@@ -376,7 +395,6 @@
       '<button type="button" class="btn btn-ghost btn-block btn-sm" id="tgTest">Отправить тест</button>' +
       '<p class="refresh-note" id="tgNote" aria-live="polite"></p>';
 
-    // Блок ставим перед кнопкой «Очистить всё»
     btnClearAll.parentNode.insertBefore(card, btnClearAll);
 
     tgUi = {
@@ -396,56 +414,74 @@
     return tgUi;
   }
 
-  function setTgNote(text, kind) {
-    if (!tgUi) return;
-    tgUi.note.textContent = text || '';
-    tgUi.note.style.color = kind === 'ok' ? '#1a8f45' : (kind === 'err' ? '#c62828' : '');
+  function buildAiBlock() {
+    if (aiUi || !btnClearAll || !adminPanel) return aiUi;
+
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'aiCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Настройки ИИ (ЕГАИС-Гид)</div>' +
+          '<div class="tg-sub">Cloud.ru Foundation Models · OpenAI-совместимый API</div>' +
+        '</div>' +
+        '<span class="tg-pill" id="aiStatus">Проверяем…</span>' +
+      '</div>' +
+      '<label class="field-label" for="aiUrl">API URL</label>' +
+      '<input class="field input-single" id="aiUrl" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
+      '<label class="field-label" for="aiKey">API-ключ / Токен</label>' +
+      '<input class="field input-single" type="password" id="aiKey" placeholder="ключ из Cloud.ru" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
+      '<label class="field-label" for="aiModel">Модель</label>' +
+      '<input class="field input-single" id="aiModel" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
+      '<label class="field-label" for="aiPrompt">Системный промпт</label>' +
+      '<textarea class="field" id="aiPrompt" rows="4"></textarea>' +
+      '<p class="field-hint">Ключ хранится только в Google Apps Script (ScriptProperties) и в браузере не сохраняется. Пустое поле ключа не затирает уже сохранённый.</p>' +
+      '<button type="button" class="btn btn-primary btn-block btn-sm" id="aiSave">Сохранить</button>' +
+      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="aiTest">Проверить ИИ</button>' +
+      '<p class="refresh-note" id="aiNote" aria-live="polite"></p>';
+
+    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+
+    aiUi = {
+      card:   card,
+      status: card.querySelector('#aiStatus'),
+      url:    card.querySelector('#aiUrl'),
+      key:    card.querySelector('#aiKey'),
+      model:  card.querySelector('#aiModel'),
+      prompt: card.querySelector('#aiPrompt'),
+      save:   card.querySelector('#aiSave'),
+      test:   card.querySelector('#aiTest'),
+      note:   card.querySelector('#aiNote')
+    };
+
+    /* Значения по умолчанию в полях — не секреты, их можно показать */
+    aiUi.url.value = AI_URL_DEFAULT;
+    aiUi.model.value = AI_MODEL_DEFAULT;
+    aiUi.prompt.value = AI_PROMPT_DEFAULT;
+
+    aiUi.save.addEventListener('click', onAiSave);
+    aiUi.test.addEventListener('click', onAiTest);
+
+    updateAiStatus();
+    return aiUi;
   }
 
-  function updateTelegramStatus() {
-    if (!tgUi || !tgUi.status) return;
-    var el = tgUi.status;
-    if (telegramConfigured === true) {
-      el.textContent = 'Подключено';
-      el.classList.add('pill-ok');
-    } else if (telegramConfigured === false) {
-      el.textContent = 'Не настроено';
-      el.classList.remove('pill-ok');
-    } else {
-      el.textContent = 'Проверяем…';
-      el.classList.remove('pill-ok');
-    }
+  function setNote(el, text, kind) {
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = kind === 'ok' ? '#1a8f45' : (kind === 'err' ? '#c62828' : '');
   }
 
-  /* POST произвольного действия в Apps Script.
-     Content-Type text/plain — простой запрос без CORS-preflight. */
-  async function postAction(payload) {
-    if (!DB_URL) return { ok: false, error: 'Общее хранилище не настроено' };
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT);
-    try {
-      var res = await fetch(DB_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
-        redirect: 'follow',
-        signal: ctrl.signal
-      });
-      if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
-      var data = await res.json().catch(function () { return null; });
-      if (!data) return { ok: false, error: 'Пустой ответ сервера' };
-      if (typeof data.telegramConfigured === 'boolean') {
-        telegramConfigured = data.telegramConfigured;
-        updateTelegramStatus();
-      }
-      return data;
-    } catch (e) {
-      var msg = (e && e.name === 'AbortError') ? 'Сервер не ответил (таймаут)' : 'Нет связи с сервером';
-      return { ok: false, error: msg };
-    } finally {
-      clearTimeout(timer);
-    }
+  function paintPill(el, flag) {
+    if (!el) return;
+    if (flag === true) { el.textContent = 'Подключено'; el.classList.add('pill-ok'); }
+    else if (flag === false) { el.textContent = 'Не настроено'; el.classList.remove('pill-ok'); }
+    else { el.textContent = 'Проверяем…'; el.classList.remove('pill-ok'); }
   }
+
+  function updateTelegramStatus() { if (tgUi) paintPill(tgUi.status, telegramConfigured); }
+  function updateAiStatus() { if (aiUi) paintPill(aiUi.status, aiConfigured); }
 
   async function onTgSave() {
     if (!tgUi) return;
@@ -453,14 +489,14 @@
     var chatId = tgUi.chat.value.trim();
 
     if (!token && !chatId) {
-      setTgNote('Введите токен бота и Chat ID.', 'err');
+      setNote(tgUi.note, 'Введите токен бота и Chat ID.', 'err');
       return;
     }
 
     var label = tgUi.save.textContent;
     tgUi.save.disabled = true;
     tgUi.save.textContent = 'Сохраняем…';
-    setTgNote('');
+    setNote(tgUi.note, '');
 
     var res = await postAction({ action: 'saveTelegramSettings', token: token, chatId: chatId });
 
@@ -471,9 +507,9 @@
       updateTelegramStatus();
       tgUi.token.value = '';
       tgUi.chat.value = '';
-      setTgNote(telegramConfigured ? 'Сохранено — уведомления включены.' : 'Сохранено. Укажите и токен, и Chat ID.', 'ok');
+      setNote(tgUi.note, telegramConfigured ? 'Сохранено — уведомления включены.' : 'Сохранено. Укажите и токен, и Chat ID.', 'ok');
     } else {
-      setTgNote('Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+      setNote(tgUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
     }
   }
 
@@ -482,15 +518,60 @@
     var label = tgUi.test.textContent;
     tgUi.test.disabled = true;
     tgUi.test.textContent = 'Отправляем…';
-    setTgNote('');
+    setNote(tgUi.note, '');
 
     var res = await postAction({ action: 'testTelegram' });
 
     tgUi.test.disabled = false;
     tgUi.test.textContent = label;
 
-    if (res && res.ok) setTgNote('Тест отправлен — проверьте Telegram.', 'ok');
-    else setTgNote('Не отправлено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    if (res && res.ok) setNote(tgUi.note, 'Тест отправлен — проверьте Telegram.', 'ok');
+    else setNote(tgUi.note, 'Не отправлено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+  }
+
+  async function onAiSave() {
+    if (!aiUi) return;
+    var payload = {
+      action: 'saveAiSettings',
+      aiUrl: aiUi.url.value.trim(),
+      aiKey: aiUi.key.value.trim(),
+      aiModel: aiUi.model.value.trim(),
+      aiSystemPrompt: aiUi.prompt.value
+    };
+
+    var label = aiUi.save.textContent;
+    aiUi.save.disabled = true;
+    aiUi.save.textContent = 'Сохраняем…';
+    setNote(aiUi.note, '');
+
+    var res = await postAction(payload);
+
+    aiUi.save.disabled = false;
+    aiUi.save.textContent = label;
+
+    if (res && res.ok) {
+      updateAiStatus();
+      aiUi.key.value = '';
+      setNote(aiUi.note, aiConfigured ? 'Сохранено — ИИ подключён.' : 'Сохранено. Укажите API-ключ.', 'ok');
+    } else {
+      setNote(aiUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+  }
+
+  async function onAiTest() {
+    if (!aiUi) return;
+    var label = aiUi.test.textContent;
+    aiUi.test.disabled = true;
+    aiUi.test.textContent = 'Проверяем…';
+    setNote(aiUi.note, '');
+
+    var res = await postAction({ action: 'testAi' }, AI_TIMEOUT);
+
+    aiUi.test.disabled = false;
+    aiUi.test.textContent = label;
+
+    if (res && res.ok) setNote(aiUi.note, 'Ответ ИИ: ' + (res.reply || 'ок'), 'ok');
+    else setNote(aiUi.note, 'Ошибка: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
   }
 
   /* =========================================================
@@ -529,6 +610,7 @@
   const btnStart       = $('btnStart');
   const btnSupport     = $('btnSupport');
   const btnSupportBack = $('btnSupportBack');
+  const btnAiChat      = $('btnAiChat');
   const btnBack        = $('btnBack');
   const btnCancel      = $('btnCancel');
   const orderForm      = $('orderForm');
@@ -734,10 +816,163 @@
   btnNewOrder.addEventListener('click', openForm);
 
   /* =========================================================
-     13. ЭКРАН ТЕХНИЧЕСКОЙ ПОДДЕРЖКИ
+     13. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА И ЕГАИС-ГИД
      ========================================================= */
-  btnSupport.addEventListener('click', function () { showScreen('support'); });
-  btnSupportBack.addEventListener('click', function () { showScreen('home'); });
+  function openModal(id) {
+    var m = $(id);
+    if (!m) return;
+    m.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    if (id === 'aiModal') {
+      renderChat();
+      setTimeout(function () { var inp = $('aiInput'); if (inp) inp.focus(); }, 200);
+    }
+  }
+
+  function closeModal(id) {
+    var m = $(id);
+    if (!m) return;
+    m.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+
+  if (btnSupport) btnSupport.addEventListener('click', function () { openModal('supportModal'); });
+  if (btnSupportBack) btnSupportBack.addEventListener('click', function () { showScreen('home'); });
+  if (btnAiChat) btnAiChat.addEventListener('click', function () { openModal('aiModal'); });
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-close]');
+    if (el) closeModal(el.getAttribute('data-close'));
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeModal('aiModal'); closeModal('supportModal'); }
+  });
+
+  /* --- чат ЕГАИС-Гид: история в localStorage, максимум 20 сообщений --- */
+  let chatHistory = [];
+  let chatBusy = false;
+
+  function loadChat() {
+    try {
+      const raw = localStorage.getItem(AI_CHAT_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      chatHistory = Array.isArray(list) ? list.slice(-AI_CHAT_MAX) : [];
+    } catch (e) { chatHistory = []; }
+  }
+
+  function saveChat() {
+    try {
+      chatHistory = chatHistory.slice(-AI_CHAT_MAX);
+      localStorage.setItem(AI_CHAT_KEY, JSON.stringify(chatHistory));
+    } catch (e) {}
+  }
+
+  function renderChat() {
+    const box = $('aiMessages');
+    if (!box) return;
+    if (!chatHistory.length) {
+      box.innerHTML = '<div class="bubble bubble-ai">Здравствуйте! Я ЕГАИС-Гид — помогу разобраться с приёмом накладных, ошибками УТМ и подключением. Задайте вопрос или выберите подсказку ниже.</div>';
+      return;
+    }
+    box.innerHTML = chatHistory.map(function (m) {
+      const cls = m.role === 'user' ? 'bubble bubble-user' : 'bubble bubble-ai';
+      return '<div class="' + cls + '">' + esc(m.content) + '</div>';
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function showTyping(on) {
+    const box = $('aiMessages');
+    if (!box) return;
+    var t = box.querySelector('.typing');
+    if (on && !t) {
+      var el = document.createElement('div');
+      el.className = 'typing';
+      el.textContent = 'Печатает…';
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    } else if (!on && t) {
+      t.remove();
+    }
+  }
+
+  function appendError(text) {
+    const box = $('aiMessages');
+    if (!box) return;
+    var err = document.createElement('div');
+    err.className = 'bubble bubble-ai bubble-error';
+    err.textContent = text;
+    box.appendChild(err);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function autoGrow(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  async function sendChat(text) {
+    var q = String(text || '').trim();
+    if (!q || chatBusy) return;
+
+    chatBusy = true;
+    var sendBtn = $('aiSend');
+    if (sendBtn) sendBtn.disabled = true;
+
+    chatHistory.push({ role: 'user', content: q });
+    saveChat();
+    renderChat();
+
+    var inp = $('aiInput');
+    if (inp) { inp.value = ''; autoGrow(inp); }
+
+    showTyping(true);
+
+    var res = await postAction({ action: 'aiChat', messages: chatHistory }, AI_TIMEOUT);
+
+    showTyping(false);
+
+    if (res && res.ok && res.reply) {
+      chatHistory.push({ role: 'assistant', content: res.reply });
+      saveChat();
+      renderChat();
+    } else {
+      appendError('Не удалось получить ответ: ' + ((res && res.error) || 'неизвестная ошибка') + '. Попробуйте позже или обратитесь в техподдержку.');
+    }
+
+    chatBusy = false;
+    if (sendBtn) sendBtn.disabled = false;
+  }
+
+  const aiInput = $('aiInput');
+  const aiSend  = $('aiSend');
+
+  if (aiSend) aiSend.addEventListener('click', function () { sendChat(aiInput ? aiInput.value : ''); });
+  if (aiInput) {
+    aiInput.addEventListener('input', function () { autoGrow(aiInput); });
+    aiInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(aiInput.value); }
+    });
+  }
+
+  var quickBox = $('aiQuick');
+  if (quickBox) {
+    quickBox.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-q]');
+      if (chip) sendChat(chip.getAttribute('data-q'));
+    });
+  }
+
+  var aiClear = $('aiClear');
+  if (aiClear) {
+    aiClear.addEventListener('click', function () {
+      chatHistory = [];
+      saveChat();
+      renderChat();
+    });
+  }
 
   /* =========================================================
      14. АДМИН-ПАНЕЛЬ
@@ -762,8 +997,10 @@
     adminError.classList.add('hidden');
     if (authed) {
       buildTelegramBlock();
+      buildAiBlock();
       renderAdmin();
       updateTelegramStatus();
+      updateAiStatus();
     } else {
       adminPassword.focus();
     }
@@ -918,6 +1155,7 @@
      ========================================================= */
   async function init() {
     orders = loadLocal();
+    loadChat();
     updateBadge();
 
     const savedId = localStorage.getItem(CURRENT_KEY);
