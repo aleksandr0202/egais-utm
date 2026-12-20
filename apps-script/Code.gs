@@ -3,19 +3,22 @@
  *
  * Установка:
  *   1. Google Таблица → Расширения → Apps Script.
- *   2. Вставить этот файл целиком, сохранить.
+ *   2. Вставить этот файл целиком, сохранить (Ctrl+S).
  *   3. Deploy → Manage deployments → ✎ → Version: New version → Deploy
  *      (Execute as: Me, Who has access: Anyone).
  *   4. Адрес Web App указан в script.js (DB_URL).
  *
  * API:
- *   GET  /exec → { ok, orders: [...], telegramConfigured: true|false }
+ *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured }
  *   POST /exec  { orders: [...] }                 — сохранить список заявок
- *   POST /exec  { action: 'saveTelegramSettings', token, chatId } — сохранить настройки Telegram
- *   POST /exec  { action: 'testTelegram' }        — тестовое сообщение
+ *   POST /exec  { action: 'saveTelegramSettings', token, chatId }
+ *   POST /exec  { action: 'testTelegram' }
+ *   POST /exec  { action: 'saveAiSettings', aiUrl, aiKey, aiModel, aiSystemPrompt }
+ *   POST /exec  { action: 'testAi' }
+ *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }
  *
- * Токен бота и Chat ID хранятся в свойствах скрипта (PropertiesService),
- * в коде и в браузере их нет. Наружу (в doGet) они не возвращаются.
+ * Секреты (BOT_TOKEN, CHAT_ID, AI_KEY) хранятся в PropertiesService
+ * и наружу не возвращаются.
  */
 
 var SHEET_NAME = 'orders';
@@ -23,6 +26,15 @@ var HEADERS = ['id', 'address', 'createdAt', 'status', 'acceptedAt'];
 
 var PROP_TOKEN = 'BOT_TOKEN';
 var PROP_CHAT  = 'CHAT_ID';
+
+var PROP_AI_URL    = 'AI_URL';
+var PROP_AI_KEY    = 'AI_KEY';
+var PROP_AI_MODEL  = 'AI_MODEL';
+var PROP_AI_PROMPT = 'AI_PROMPT';
+
+var AI_URL_DEFAULT   = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
+var AI_MODEL_DEFAULT = 'GigaChat/GigaChat-4-708B-A41';
+var AI_PROMPT_DEFAULT = 'Ты — ЕГАИС-Гид, вежливый технический ИИ-консультант по ЕГАИС УТМ. Отвечай на русском, кратко и по шагам. Не выдумывай факты; если вопрос требует реального доступа к системе ЕГАИС, честно скажи, что это демо-консультант и предложи обратиться в техподдержку';
 
 var ADMIN_URL = 'https://aleksandr0202.github.io/egais-utm/#admin';
 var TEST_TEXT = '✅ Тест связи ЕГАИС УТМ работает';
@@ -35,7 +47,8 @@ function doGet() {
   return jsonOut({
     ok: true,
     orders: readOrders(),
-    telegramConfigured: isTelegramConfigured_()
+    telegramConfigured: isTelegramConfigured_(),
+    aiConfigured: isAiConfigured_()
   });
 }
 
@@ -52,6 +65,11 @@ function doPost(e) {
     // Настройки Telegram из админ-панели
     if (data.action === 'saveTelegramSettings') return saveTelegramSettings_(data);
     if (data.action === 'testTelegram') return testTelegram_();
+
+    // Настройки ИИ (ЕГАИС-Гид) и чат
+    if (data.action === 'saveAiSettings') return saveAiSettings_(data);
+    if (data.action === 'testAi') return testAi_();
+    if (data.action === 'aiChat') return aiChat_(data);
 
     // Обычное сохранение списка заявок
     if (!Array.isArray(data.orders)) {
@@ -82,7 +100,8 @@ function doPost(e) {
       ok: true,
       count: data.orders.length,
       orders: after,
-      telegramConfigured: isTelegramConfigured_()
+      telegramConfigured: isTelegramConfigured_(),
+      aiConfigured: isAiConfigured_()
     });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
@@ -92,12 +111,16 @@ function doPost(e) {
 }
 
 /* ---------------------------------------------------------
-   Настройки Telegram (PropertiesService)
+   PropertiesService
    --------------------------------------------------------- */
 
 function props_() {
   return PropertiesService.getScriptProperties();
 }
+
+/* ---------------------------------------------------------
+   Telegram (BOT_TOKEN, CHAT_ID)
+   --------------------------------------------------------- */
 
 function getTelegramConfig_() {
   var p = props_();
@@ -148,7 +171,6 @@ function testTelegram_() {
 /**
  * Отправка сообщения в Telegram.
  * replyMarkup — объект reply_markup (например inline_keyboard) или null.
- * Возвращает { ok: true } или { ok: false, error: '…' }.
  */
 function sendTelegram_(token, chatId, html, replyMarkup) {
   try {
@@ -219,6 +241,149 @@ function formatRu_(iso) {
   } catch (err) {
     return d.toISOString();
   }
+}
+
+/* ---------------------------------------------------------
+   ИИ: ЕГАИС-Гид (Cloud.ru Foundation Models, OpenAI-совместимый API)
+   Ключ хранится в ScriptProperties и НЕ возвращается в браузер.
+   --------------------------------------------------------- */
+
+function getAiConfig_() {
+  var p = props_();
+  return {
+    url: (p.getProperty(PROP_AI_URL) || '').trim() || AI_URL_DEFAULT,
+    key: (p.getProperty(PROP_AI_KEY) || '').trim(),
+    model: (p.getProperty(PROP_AI_MODEL) || '').trim() || AI_MODEL_DEFAULT,
+    prompt: (p.getProperty(PROP_AI_PROMPT) || '').trim() || AI_PROMPT_DEFAULT
+  };
+}
+
+function isAiConfigured_() {
+  var c = getAiConfig_();
+  return !!(c.url && c.key && c.model);
+}
+
+/**
+ * Сохранение настроек ИИ из админ-панели.
+ * Пустой ключ не затирает сохранённый. clear:true — стереть ключ.
+ */
+function saveAiSettings_(data) {
+  var p = props_();
+
+  if (data.clear === true) {
+    p.deleteProperty(PROP_AI_KEY);
+    return jsonOut({ ok: true, aiConfigured: false, cleared: true });
+  }
+
+  var url    = data.aiUrl == null ? '' : String(data.aiUrl).trim();
+  var key    = data.aiKey == null ? '' : String(data.aiKey).trim();
+  var model  = data.aiModel == null ? '' : String(data.aiModel).trim();
+  var prompt = data.aiSystemPrompt == null ? '' : String(data.aiSystemPrompt);
+
+  p.setProperty(PROP_AI_URL, url || AI_URL_DEFAULT);
+  p.setProperty(PROP_AI_MODEL, model || AI_MODEL_DEFAULT);
+  p.setProperty(PROP_AI_PROMPT, prompt.trim() ? prompt : AI_PROMPT_DEFAULT);
+  if (key) p.setProperty(PROP_AI_KEY, key);
+
+  return jsonOut({ ok: true, aiConfigured: isAiConfigured_() });
+}
+
+/**
+ * Вызов Cloud.ru Foundation Models (Chat Completions, OpenAI-совместимый).
+ * Возвращает { ok: true, reply: '…' } или { ok: false, error: 'HTTP …: …' }.
+ */
+function callAi_(messages) {
+  var cfg = getAiConfig_();
+  if (!cfg.key) {
+    return { ok: false, error: 'API-ключ не сохранён' };
+  }
+
+  var body = {
+    model: cfg.model,
+    messages: messages,
+    max_tokens: 2500,
+    temperature: 0.5,
+    presence_penalty: 0,
+    top_p: 0.95
+  };
+
+  try {
+    var resp = UrlFetchApp.fetch(cfg.url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + cfg.key },
+      payload: JSON.stringify(body),
+      muteHttpExceptions: true
+    });
+
+    var code = resp.getResponseCode();
+    var text = resp.getContentText();
+
+    if (code < 200 || code >= 300) {
+      return { ok: false, error: 'HTTP ' + code + ': ' + String(text).slice(0, 500) };
+    }
+
+    var json = null;
+    try { json = JSON.parse(text); } catch (err) { json = null; }
+
+    var reply = '';
+    if (json && json.choices && json.choices.length) {
+      var c0 = json.choices[0];
+      if (c0 && c0.message && typeof c0.message.content === 'string') reply = c0.message.content;
+      else if (c0 && typeof c0.text === 'string') reply = c0.text;
+    }
+
+    if (!reply) {
+      return { ok: false, error: 'Пустой ответ модели: ' + String(text).slice(0, 300) };
+    }
+
+    return { ok: true, reply: String(reply).trim() };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/** Короткий тестовый запрос к ИИ. */
+function testAi_() {
+  var cfg = getAiConfig_();
+  if (!cfg.key) {
+    return jsonOut({ ok: false, error: 'API-ключ не сохранён: введите его и нажмите «Сохранить».' });
+  }
+
+  var res = callAi_([
+    { role: 'system', content: cfg.prompt },
+    { role: 'user', content: 'Ответь одним коротким предложением: проверка связи, назови себя.' }
+  ]);
+
+  if (res.ok) return jsonOut({ ok: true, reply: res.reply });
+  return jsonOut({ ok: false, error: res.error });
+}
+
+/** Чат: принимает историю сообщений от клиента, добавляет системный промпт. */
+function aiChat_(data) {
+  var cfg = getAiConfig_();
+  if (!cfg.key) {
+    return jsonOut({ ok: false, error: 'ИИ не настроен: в админ-панели укажите API-ключ.' });
+  }
+
+  var incoming = Array.isArray(data.messages) ? data.messages : [];
+  var clean = [];
+  for (var i = 0; i < incoming.length; i++) {
+    var m = incoming[i] || {};
+    var role = String(m.role || '');
+    if (role !== 'user' && role !== 'assistant') continue;
+    var content = String(m.content == null ? '' : m.content).slice(0, 4000);
+    if (!content) continue;
+    clean.push({ role: role, content: content });
+  }
+
+  if (!clean.length) return jsonOut({ ok: false, error: 'Пустое сообщение' });
+
+  var messages = [{ role: 'system', content: cfg.prompt }].concat(clean.slice(-20));
+  var res = callAi_(messages);
+
+  if (res.ok) return jsonOut({ ok: true, reply: res.reply });
+  return jsonOut({ ok: false, error: res.error });
 }
 
 /* ---------------------------------------------------------
