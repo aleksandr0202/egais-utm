@@ -226,14 +226,14 @@
   </div>
 </div>
 
-<!-- Модальное окно: ЕГАИС-Гид (ИИ-чат) -->
+<!-- Модальное окно: ИИ-консультант (кнопка «ЕГАИС-Гид» на главной) -->
 <div class="modal hidden" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
   <div class="modal-backdrop" data-close="aiModal"></div>
   <div class="modal-card modal-chat">
     <div class="modal-head">
       <div>
-        <h3 class="modal-title" id="aiModalTitle">ЕГАИС-Гид — ИИ-консультант</h3>
-        <div class="modal-sub">Отвечает на вопросы по работе с УТМ</div>
+        <h3 class="modal-title" id="aiModalTitle">ИИ-консультант</h3>
+        <div class="modal-sub">Отвечает на любые вопросы</div>
       </div>
       <button type="button" class="modal-x" data-close="aiModal" aria-label="Закрыть">✕</button>
     </div>
@@ -241,9 +241,9 @@
     <div class="chat-scroll" id="aiMessages" aria-live="polite"></div>
 
     <div class="chat-quick" id="aiQuick">
-      <button type="button" class="chip" data-q="Ошибка УТМ">Ошибка УТМ</button>
-      <button type="button" class="chip" data-q="Как принять накладные">Как принять накладные</button>
-      <button type="button" class="chip" data-q="Что делать при обрыве связи">Что делать при обрыве связи</button>
+      <button type="button" class="chip" data-q="Чем можешь помочь?">Чем можешь помочь?</button>
+      <button type="button" class="chip" data-q="Как принять накладные?">Как принять накладные?</button>
+      <button type="button" class="chip" data-q="Помощь по сайту">Помощь по сайту</button>
       <button type="button" class="chip" data-q="Контакты поддержки">Контакты поддержки</button>
     </div>
 
@@ -253,9 +253,8 @@
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>
       </button>
     </div>
-    <div class="chat-foot">
+    <div class="chat-foot" style="justify-content:flex-start;padding-bottom:12px">
       <button type="button" class="link-btn" id="aiClear">Очистить чат</button>
-      <span class="chat-hint">Демо-консультант · ответы ИИ могут быть неточны</span>
     </div>
   </div>
 </div>
