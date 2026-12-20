@@ -34,7 +34,10 @@ var PROP_AI_PROMPT = 'AI_PROMPT';
 
 var AI_URL_DEFAULT   = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
 var AI_MODEL_DEFAULT = 'GigaChat/GigaChat-4-708B-A41';
-var AI_PROMPT_DEFAULT = 'Ты — ЕГАИС-Гид, вежливый технический ИИ-консультант по ЕГАИС УТМ. Отвечай на русском, кратко и по шагам. Не выдумывай факты; если вопрос требует реального доступа к системе ЕГАИС, честно скажи, что это демо-консультант и предложи обратиться в техподдержку';
+
+/* Универсальный системный промпт: ИИ-консультант отвечает на любые вопросы,
+   а не только по ЕГАИС и УТМ. */
+var AI_PROMPT_DEFAULT = 'Ты — вежливый и умный ИИ-консультант на сайте. Отвечай на русском языке, кратко, понятно и по делу на любые вопросы пользователя. Если не знаешь точного ответа — честно скажи об этом. Не ограничивайся темой ЕГАИС и УТМ; при вопросах о сайте и поддержке подскажи обратиться к кнопке «Техническая поддержка».';
 
 var ADMIN_URL = 'https://aleksandr0202.github.io/egais-utm/#admin';
 var TEST_TEXT = '✅ Тест связи ЕГАИС УТМ работает';
@@ -66,7 +69,7 @@ function doPost(e) {
     if (data.action === 'saveTelegramSettings') return saveTelegramSettings_(data);
     if (data.action === 'testTelegram') return testTelegram_();
 
-    // Настройки ИИ (ЕГАИС-Гид) и чат
+    // Настройки ИИ и чат
     if (data.action === 'saveAiSettings') return saveAiSettings_(data);
     if (data.action === 'testAi') return testAi_();
     if (data.action === 'aiChat') return aiChat_(data);
@@ -244,7 +247,7 @@ function formatRu_(iso) {
 }
 
 /* ---------------------------------------------------------
-   ИИ: ЕГАИС-Гид (Cloud.ru Foundation Models, OpenAI-совместимый API)
+   ИИ: ИИ-консультант (Cloud.ru Foundation Models, OpenAI-совместимый API)
    Ключ хранится в ScriptProperties и НЕ возвращается в браузер.
    --------------------------------------------------------- */
 
@@ -266,6 +269,8 @@ function isAiConfigured_() {
 /**
  * Сохранение настроек ИИ из админ-панели.
  * Пустой ключ не затирает сохранённый. clear:true — стереть ключ.
+ * Пустой системный промпт стирает сохранённый: тогда getAiConfig_()
+ * подставит AI_PROMPT_DEFAULT (актуальный универсальный промпт).
  */
 function saveAiSettings_(data) {
   var p = props_();
@@ -282,7 +287,11 @@ function saveAiSettings_(data) {
 
   p.setProperty(PROP_AI_URL, url || AI_URL_DEFAULT);
   p.setProperty(PROP_AI_MODEL, model || AI_MODEL_DEFAULT);
-  p.setProperty(PROP_AI_PROMPT, prompt.trim() ? prompt : AI_PROMPT_DEFAULT);
+
+  // Очистка поля «Системный промпт» → сброс на AI_PROMPT_DEFAULT
+  if (prompt.trim()) p.setProperty(PROP_AI_PROMPT, prompt.trim());
+  else p.deleteProperty(PROP_AI_PROMPT);
+
   if (key) p.setProperty(PROP_AI_KEY, key);
 
   return jsonOut({ ok: true, aiConfigured: isAiConfigured_() });
