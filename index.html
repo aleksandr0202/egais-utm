@@ -79,8 +79,11 @@
       </div>
       <div class="support-body">
         <div class="support-title">Нужна помощь?</div>
-        <div class="support-text">Специалисты технической поддержки помогут с оформлением заявки и приёмом накладных.</div>
-        <button type="button" class="btn btn-ghost btn-block" id="btnSupport">Техническая поддержка</button>
+        <div class="support-text">ИИ-консультант ответит сразу, специалисты поддержки — по телефону или почте.</div>
+        <div class="support-actions">
+          <button type="button" class="btn btn-primary" id="btnAiChat">ЕГАИС-Гид</button>
+          <button type="button" class="btn btn-ghost" id="btnSupport">Техническая поддержка</button>
+        </div>
       </div>
     </div>
   </section>
@@ -133,7 +136,7 @@
     </div>
   </section>
 
-  <!-- Экран поддержки -->
+  <!-- Экран поддержки (открывается по #support) -->
   <section class="screen" id="screen-support">
     <div class="screen-head">
       <button type="button" class="back-btn" id="btnSupportBack" aria-label="Назад">
@@ -201,6 +204,61 @@
   </section>
 
 </main>
+
+<!-- Модальное окно: техническая поддержка -->
+<div class="modal hidden" id="supportModal" role="dialog" aria-modal="true" aria-labelledby="supportModalTitle">
+  <div class="modal-backdrop" data-close="supportModal"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 class="modal-title" id="supportModalTitle">Техническая поддержка</h3>
+      <button type="button" class="modal-x" data-close="supportModal" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="modal-body">
+      <dl class="details">
+        <div class="detail-row"><dt>Телефон</dt><dd><a href="tel:+79000533232">+7 900 053-32-32</a></dd></div>
+        <div class="detail-row"><dt>Telegram</dt><dd><a href="https://t.me/egais_utm_support" target="_blank" rel="noopener">@egais_utm_support</a></dd></div>
+        <div class="detail-row"><dt>Электронная почта</dt><dd><a href="mailto:itcom48@mail.ru">itcom48@mail.ru</a></dd></div>
+        <div class="detail-row"><dt>Время работы</dt><dd>Пн–Вс, 9:00–23:00 (МСК)</dd></div>
+      </dl>
+      <a class="btn btn-primary btn-block" href="tel:+79000533232">Позвонить</a>
+      <button type="button" class="btn btn-ghost btn-block" data-close="supportModal">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно: ЕГАИС-Гид (ИИ-чат) -->
+<div class="modal hidden" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+  <div class="modal-backdrop" data-close="aiModal"></div>
+  <div class="modal-card modal-chat">
+    <div class="modal-head">
+      <div>
+        <h3 class="modal-title" id="aiModalTitle">ЕГАИС-Гид — ИИ-консультант</h3>
+        <div class="modal-sub">Отвечает на вопросы по работе с УТМ</div>
+      </div>
+      <button type="button" class="modal-x" data-close="aiModal" aria-label="Закрыть">✕</button>
+    </div>
+
+    <div class="chat-scroll" id="aiMessages" aria-live="polite"></div>
+
+    <div class="chat-quick" id="aiQuick">
+      <button type="button" class="chip" data-q="Ошибка УТМ">Ошибка УТМ</button>
+      <button type="button" class="chip" data-q="Как принять накладные">Как принять накладные</button>
+      <button type="button" class="chip" data-q="Что делать при обрыве связи">Что делать при обрыве связи</button>
+      <button type="button" class="chip" data-q="Контакты поддержки">Контакты поддержки</button>
+    </div>
+
+    <div class="chat-input-row">
+      <textarea class="field chat-input" id="aiInput" rows="1" maxlength="1000" placeholder="Задайте вопрос…"></textarea>
+      <button type="button" class="btn btn-primary chat-send" id="aiSend" aria-label="Отправить">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>
+      </button>
+    </div>
+    <div class="chat-foot">
+      <button type="button" class="link-btn" id="aiClear">Очистить чат</button>
+      <span class="chat-hint">Демо-консультант · ответы ИИ могут быть неточны</span>
+    </div>
+  </div>
+</div>
 
 <footer class="app-footer">© ЕГАИС УТМ</footer>
 
