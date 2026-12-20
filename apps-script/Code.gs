@@ -8,21 +8,31 @@
  *      (Execute as: Me, Who has access: Anyone).
  *   4. Адрес Web App указан в script.js (DB_URL).
  *
+ * Безопасность:
+ *   Пароль администратора хранится ТОЛЬКО здесь — в виде SHA-256 хеша
+ *   (соль + пароль). В открытом виде пароля нет ни в этом файле, ни в
+ *   script.js. Вход — action 'adminLogin', дальше сервер выдаёт токен
+ *   сессии, и все действия админки требуют этот токен.
+ *   BOT_TOKEN, CHAT_ID, AI_KEY — в ScriptProperties, наружу не отдаются.
+ *
  * API:
  *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured }
- *   POST /exec  { orders: [...] }                 — сохранить список заявок
- *   POST /exec  { action: 'saveTelegramSettings', token, chatId }
- *   POST /exec  { action: 'testTelegram' }
- *   POST /exec  { action: 'saveAiSettings', aiUrl, aiKey, aiModel, aiSystemPrompt }
- *   POST /exec  { action: 'testAi' }
- *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }
- *
- * Секреты (BOT_TOKEN, CHAT_ID, AI_KEY) хранятся в PropertiesService
- * и наружу не возвращаются.
+ *   POST /exec  { action: 'createOrder', address, clientId, createdAt }
+ *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }   — публичный
+ *   POST /exec  { action: 'adminLogin', password }                       — вход
+ *   POST /exec  { action: 'adminCheck', session }
+ *   POST /exec  { action: 'adminLogout', session }
+ *   POST /exec  { action: 'acceptOrder', session, id }
+ *   POST /exec  { action: 'clearOrders', session }
+ *   POST /exec  { action: 'saveTelegramSettings', session, botToken, chatId }
+ *   POST /exec  { action: 'testTelegram', session }
+ *   POST /exec  { action: 'saveAiSettings', session, aiUrl, aiKey, aiModel, aiSystemPrompt }
+ *   POST /exec  { action: 'testAi', session }
+ *   POST /exec  { action: 'changePassword', session, oldPassword, newPassword }
  */
 
 var SHEET_NAME = 'orders';
-var HEADERS = ['id', 'address', 'createdAt', 'status', 'acceptedAt'];
+var HEADERS = ['id', 'address', 'createdAt', 'status', 'acceptedAt', 'clientId'];
 
 var PROP_TOKEN = 'BOT_TOKEN';
 var PROP_CHAT  = 'CHAT_ID';
@@ -32,11 +42,22 @@ var PROP_AI_KEY    = 'AI_KEY';
 var PROP_AI_MODEL  = 'AI_MODEL';
 var PROP_AI_PROMPT = 'AI_PROMPT';
 
+var PROP_PWD_HASH = 'ADMIN_PASSWORD_HASH';
+var PWD_SALT = 'egais-utm-2026';
+
+/* SHA-256 от (PWD_SALT + пароль по умолчанию).
+   Сам пароль в файле не хранится. Сменить пароль можно из админ-панели. */
+var DEFAULT_PWD_HASH = 'a63eaf534fcc300e9b90ef5505ebe43b8991af29d0856011f90fbc5a43f6a662';
+
+var SESSION_PREFIX = 'SESSION_';
+var SESSION_TTL_MS = 12 * 60 * 60 * 1000;   // сессия живёт 12 часов
+var LOGIN_MAX_FAILS = 5;                    // не больше 5 неудачных попыток
+var LOGIN_WINDOW_SEC = 60;                  // ...в минуту
+
 var AI_URL_DEFAULT   = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
 var AI_MODEL_DEFAULT = 'GigaChat/GigaChat-4-708B-A41';
 
-/* Универсальный системный промпт: ИИ-консультант отвечает на любые вопросы,
-   а не только по ЕГАИС и УТМ. */
+/* Универсальный системный промпт: ИИ-консультант отвечает на любые вопросы. */
 var AI_PROMPT_DEFAULT = 'Ты — вежливый и умный ИИ-консультант на сайте. Отвечай на русском языке, кратко, понятно и по делу на любые вопросы пользователя. Если не знаешь точного ответа — честно скажи об этом. Не ограничивайся темой ЕГАИС и УТМ; при вопросах о сайте и поддержке подскажи обратиться к кнопке «Техническая поддержка».';
 
 var ADMIN_URL = 'https://aleksandr0202.github.io/egais-utm/#admin';
@@ -65,47 +86,41 @@ function doPost(e) {
     try { data = JSON.parse(raw || '{}'); } catch (err) { data = {}; }
     data = data || {};
 
-    // Настройки Telegram из админ-панели
-    if (data.action === 'saveTelegramSettings') return saveTelegramSettings_(data);
-    if (data.action === 'testTelegram') return testTelegram_();
+    var action = String(data.action || '');
 
-    // Настройки ИИ и чат
-    if (data.action === 'saveAiSettings') return saveAiSettings_(data);
-    if (data.action === 'testAi') return testAi_();
-    if (data.action === 'aiChat') return aiChat_(data);
+    /* ---------- Публичные действия (без входа) ---------- */
+    if (action === 'adminLogin') return adminLogin_(data);
+    if (action === 'adminCheck') {
+      return jsonOut(isSessionValid_(data.session) ? { ok: true } : { ok: false, error: 'NO_ACCESS' });
+    }
+    if (action === 'adminLogout') {
+      dropSession_(data.session);
+      return jsonOut({ ok: true });
+    }
+    if (action === 'createOrder') return createOrder_(data);
+    if (action === 'aiChat') return aiChat_(data);
 
-    // Обычное сохранение списка заявок
-    if (!Array.isArray(data.orders)) {
-      return jsonOut({ ok: false, error: 'Ожидается JSON вида {"orders": [...]}' });
+    /* ---------- Действия админ-панели: только с токеном сессии ---------- */
+    if (action) {
+      if (!isSessionValid_(data.session)) {
+        return jsonOut({ ok: false, error: 'NO_ACCESS' });
+      }
+      if (action === 'acceptOrder') return acceptOrder_(data);
+      if (action === 'clearOrders') return clearOrders_(data);
+      if (action === 'saveTelegramSettings') return saveTelegramSettings_(data);
+      if (action === 'testTelegram') return testTelegram_(data);
+      if (action === 'saveAiSettings') return saveAiSettings_(data);
+      if (action === 'testAi') return testAi_(data);
+      if (action === 'changePassword') return changePassword_(data);
+      return jsonOut({ ok: false, error: 'Неизвестное действие: ' + action });
     }
 
-    // 1) Запоминаем id заявок, которые уже были в таблице
-    var before = readOrders();
-    var oldIds = {};
-    for (var i = 0; i < before.length; i++) oldIds[String(before[i].id)] = true;
-
-    // 2) Записываем новый список
-    writeOrders(data.orders);
-
-    // 3) Ищем новые заявки со статусом pending
-    var after = readOrders();
-    var fresh = [];
-    for (var j = 0; j < after.length; j++) {
-      if (after[j].status === 'pending' && !oldIds[String(after[j].id)]) fresh.push(after[j]);
+    /* Старый способ (перезапись всего списка без токена) больше не принимается */
+    if (Array.isArray(data.orders)) {
+      return jsonOut({ ok: false, error: 'Устаревший способ сохранения. Обновите страницу сайта.' });
     }
 
-    // 4) Уведомляем Telegram (ошибки не должны ломать сохранение)
-    if (fresh.length) {
-      try { notifyNewOrders_(fresh); } catch (errTg) { /* заявка уже сохранена */ }
-    }
-
-    return jsonOut({
-      ok: true,
-      count: data.orders.length,
-      orders: after,
-      telegramConfigured: isTelegramConfigured_(),
-      aiConfigured: isAiConfigured_()
-    });
+    return jsonOut({ ok: false, error: 'Не указано действие' });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   } finally {
@@ -119,6 +134,212 @@ function doPost(e) {
 
 function props_() {
   return PropertiesService.getScriptProperties();
+}
+
+/* ---------------------------------------------------------
+   Авторизация администратора
+   --------------------------------------------------------- */
+
+/** SHA-256 в hex. */
+function sha256Hex_(text) {
+  var bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(text),
+    Utilities.Charset.UTF_8
+  );
+  var out = '';
+  for (var i = 0; i < bytes.length; i++) {
+    var b = bytes[i] < 0 ? bytes[i] + 256 : bytes[i];
+    out += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return out;
+}
+
+/** Текущий хеш пароля: из ScriptProperties, иначе встроенный (пароль по умолчанию). */
+function adminHash_() {
+  return String(props_().getProperty(PROP_PWD_HASH) || '').trim() || DEFAULT_PWD_HASH;
+}
+
+function isPasswordOk_(pwd) {
+  if (!pwd) return false;
+  return sha256Hex_(PWD_SALT + String(pwd)) === adminHash_();
+}
+
+/* Ограничение попыток входа: не больше LOGIN_MAX_FAILS за LOGIN_WINDOW_SEC секунд */
+function loginFails_() {
+  var v = CacheService.getScriptCache().get('login_fails');
+  var n = parseInt(v || '0', 10);
+  return isNaN(n) ? 0 : n;
+}
+
+function loginFailRegister_() {
+  CacheService.getScriptCache().put('login_fails', String(loginFails_() + 1), LOGIN_WINDOW_SEC);
+}
+
+function loginFailsReset_() {
+  CacheService.getScriptCache().remove('login_fails');
+}
+
+function createSession_() {
+  var p = props_();
+  var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  var expires = Date.now() + SESSION_TTL_MS;
+  p.setProperty(SESSION_PREFIX + token, String(expires));
+
+  /* Заодно выкидываем просроченные сессии */
+  try {
+    var all = p.getProperties();
+    var now = Date.now();
+    for (var k in all) {
+      if (k.indexOf(SESSION_PREFIX) === 0 && Number(all[k]) < now) p.deleteProperty(k);
+    }
+  } catch (e) {}
+
+  return token;
+}
+
+function isSessionValid_(session) {
+  var token = String(session == null ? '' : session).trim();
+  if (!token) return false;
+  var v = props_().getProperty(SESSION_PREFIX + token);
+  if (!v) return false;
+  return Number(v) > Date.now();
+}
+
+function dropSession_(session) {
+  var token = String(session == null ? '' : session).trim();
+  if (token) props_().deleteProperty(SESSION_PREFIX + token);
+}
+
+function dropAllSessions_() {
+  var p = props_();
+  var all = p.getProperties();
+  for (var k in all) {
+    if (k.indexOf(SESSION_PREFIX) === 0) p.deleteProperty(k);
+  }
+}
+
+/** Вход в админ-панель: пароль проверяется только здесь. */
+function adminLogin_(data) {
+  if (loginFails_() >= LOGIN_MAX_FAILS) {
+    return jsonOut({ ok: false, error: 'Слишком много попыток входа. Повторите через минуту.' });
+  }
+
+  var pwd = data.password == null ? '' : String(data.password);
+  if (!isPasswordOk_(pwd)) {
+    loginFailRegister_();
+    return jsonOut({ ok: false, error: 'Неверный пароль' });
+  }
+
+  loginFailsReset_();
+  var token = createSession_();
+  return jsonOut({
+    ok: true,
+    token: token,
+    expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString()
+  });
+}
+
+/** Смена пароля (только по токену сессии, старый пароль обязателен). */
+function changePassword_(data) {
+  var oldPwd = data.oldPassword == null ? '' : String(data.oldPassword);
+  var newPwd = data.newPassword == null ? '' : String(data.newPassword);
+
+  if (!isPasswordOk_(oldPwd)) {
+    return jsonOut({ ok: false, error: 'Текущий пароль указан неверно' });
+  }
+  if (newPwd.length < 6) {
+    return jsonOut({ ok: false, error: 'Новый пароль должен быть не короче 6 символов' });
+  }
+
+  props_().setProperty(PROP_PWD_HASH, sha256Hex_(PWD_SALT + newPwd));
+  dropAllSessions_();   // все старые сессии больше не действуют
+
+  return jsonOut({ ok: true, relogin: true });
+}
+
+/* ---------------------------------------------------------
+   Заявки: создание публичное, приём/очистка — только админ
+   --------------------------------------------------------- */
+
+function nextOrderId_(list) {
+  var max = 0;
+  for (var i = 0; i < list.length; i++) {
+    var n = parseInt(list[i] && list[i].id, 10);
+    if (!isNaN(n) && n > max) max = n;
+  }
+  return ('0000' + (max + 1)).slice(-4);
+}
+
+function createOrder_(data) {
+  var address = String(data.address == null ? '' : data.address).trim().slice(0, 300);
+  if (address.length < 5) {
+    return jsonOut({ ok: false, error: 'Укажите адрес организации (не короче 5 символов)' });
+  }
+
+  var clientId = String(data.clientId == null ? '' : data.clientId).trim().slice(0, 80);
+  var orders = readOrders();
+
+  /* Повторная отправка офлайн-заявки — не создаём дубль */
+  if (clientId) {
+    for (var i = 0; i < orders.length; i++) {
+      if (orders[i].clientId && orders[i].clientId === clientId) {
+        return jsonOut({ ok: true, order: orders[i], duplicate: true });
+      }
+    }
+  }
+
+  var createdAt = '';
+  if (data.createdAt) {
+    var d = new Date(data.createdAt);
+    if (!isNaN(d.getTime())) createdAt = d.toISOString();
+  }
+  if (!createdAt) createdAt = new Date().toISOString();
+
+  var order = {
+    id: nextOrderId_(orders),
+    address: address,
+    createdAt: createdAt,
+    status: 'pending',
+    clientId: clientId
+  };
+
+  orders.push(order);
+  writeOrders(orders);
+
+  /* Уведомление в Telegram — ошибки не мешают сохранению */
+  try { notifyNewOrders_([order]); } catch (errTg) {}
+
+  return jsonOut({ ok: true, order: order });
+}
+
+function acceptOrder_(data) {
+  var id = String(data.id == null ? '' : data.id).trim();
+  if (!id) return jsonOut({ ok: false, error: 'Не указан номер заявки' });
+
+  var orders = readOrders();
+  var found = null;
+
+  for (var i = 0; i < orders.length; i++) {
+    if (orders[i].id === id) {
+      if (orders[i].status !== 'accepted') {
+        orders[i].status = 'accepted';
+        orders[i].acceptedAt = new Date().toISOString();
+      }
+      found = orders[i];
+      break;
+    }
+  }
+
+  if (!found) return jsonOut({ ok: false, error: 'Заявка №' + id + ' не найдена' });
+
+  writeOrders(orders);
+  return jsonOut({ ok: true, order: found, orders: readOrders() });
+}
+
+function clearOrders_() {
+  writeOrders([]);
+  return jsonOut({ ok: true, orders: [] });
 }
 
 /* ---------------------------------------------------------
@@ -151,10 +372,12 @@ function saveTelegramSettings_(data) {
     return jsonOut({ ok: true, telegramConfigured: false, cleared: true });
   }
 
-  var token = data.token == null ? '' : String(data.token).trim();
+  /* Токен бота приходит в поле botToken (поле session занято токеном сессии) */
+  var botToken = data.botToken != null ? String(data.botToken).trim()
+               : (data.token != null ? String(data.token).trim() : '');
   var chatId = data.chatId == null ? '' : String(data.chatId).trim();
 
-  if (token) p.setProperty(PROP_TOKEN, token);
+  if (botToken) p.setProperty(PROP_TOKEN, botToken);
   if (chatId) p.setProperty(PROP_CHAT, chatId);
 
   return jsonOut({ ok: true, telegramConfigured: isTelegramConfigured_() });
@@ -171,10 +394,7 @@ function testTelegram_() {
   return jsonOut({ ok: false, error: res.error || 'Не удалось отправить сообщение' });
 }
 
-/**
- * Отправка сообщения в Telegram.
- * replyMarkup — объект reply_markup (например inline_keyboard) или null.
- */
+/** Отправка сообщения в Telegram. */
 function sendTelegram_(token, chatId, html, replyMarkup) {
   try {
     var payload = {
@@ -193,9 +413,8 @@ function sendTelegram_(token, chatId, html, replyMarkup) {
     });
 
     var code = resp.getResponseCode();
-    var body = resp.getContentText();
     var json = null;
-    try { json = JSON.parse(body); } catch (err) { json = null; }
+    try { json = JSON.parse(resp.getContentText()); } catch (err) { json = null; }
 
     if (code >= 200 && code < 300 && json && json.ok) return { ok: true };
     var desc = (json && json.description) ? json.description : ('HTTP ' + code);
@@ -217,11 +436,7 @@ function notifyNewOrders_(list) {
                'Адрес: ' + escapeHtml_(o.address) + '\n' +
                'Время: ' + escapeHtml_(formatRu_(o.createdAt));
 
-    var markup = {
-      inline_keyboard: [[
-        { text: 'Открыть админ-панель', url: ADMIN_URL }
-      ]]
-    };
+    var markup = { inline_keyboard: [[ { text: 'Открыть админ-панель', url: ADMIN_URL } ]] };
 
     try { sendTelegram_(cfg.token, cfg.chatId, text, markup); } catch (err) { /* не мешаем */ }
   }
@@ -270,7 +485,7 @@ function isAiConfigured_() {
  * Сохранение настроек ИИ из админ-панели.
  * Пустой ключ не затирает сохранённый. clear:true — стереть ключ.
  * Пустой системный промпт стирает сохранённый: тогда getAiConfig_()
- * подставит AI_PROMPT_DEFAULT (актуальный универсальный промпт).
+ * подставит AI_PROMPT_DEFAULT.
  */
 function saveAiSettings_(data) {
   var p = props_();
@@ -288,7 +503,6 @@ function saveAiSettings_(data) {
   p.setProperty(PROP_AI_URL, url || AI_URL_DEFAULT);
   p.setProperty(PROP_AI_MODEL, model || AI_MODEL_DEFAULT);
 
-  // Очистка поля «Системный промпт» → сброс на AI_PROMPT_DEFAULT
   if (prompt.trim()) p.setProperty(PROP_AI_PROMPT, prompt.trim());
   else p.deleteProperty(PROP_AI_PROMPT);
 
@@ -297,15 +511,10 @@ function saveAiSettings_(data) {
   return jsonOut({ ok: true, aiConfigured: isAiConfigured_() });
 }
 
-/**
- * Вызов Cloud.ru Foundation Models (Chat Completions, OpenAI-совместимый).
- * Возвращает { ok: true, reply: '…' } или { ok: false, error: 'HTTP …: …' }.
- */
+/** Вызов Cloud.ru Foundation Models (Chat Completions, OpenAI-совместимый). */
 function callAi_(messages) {
   var cfg = getAiConfig_();
-  if (!cfg.key) {
-    return { ok: false, error: 'API-ключ не сохранён' };
-  }
+  if (!cfg.key) return { ok: false, error: 'API-ключ не сохранён' };
 
   var body = {
     model: cfg.model,
@@ -368,7 +577,7 @@ function testAi_() {
   return jsonOut({ ok: false, error: res.error });
 }
 
-/** Чат: принимает историю сообщений от клиента, добавляет системный промпт. */
+/** Чат: история сообщений от клиента + системный промпт. Публичное действие. */
 function aiChat_(data) {
   var cfg = getAiConfig_();
   if (!cfg.key) {
@@ -403,15 +612,24 @@ function aiChat_(data) {
 function getSheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(SHEET_NAME);
+
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME);
     sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
-    // Текстовый формат для id, дат и статуса — чтобы "0001" не превращалось в 1
     sh.getRange('A:A').setNumberFormat('@');
     sh.getRange('C:C').setNumberFormat('@');
     sh.getRange('E:E').setNumberFormat('@');
+    return sh;
   }
+
+  /* Миграция старой таблицы: добавить колонку clientId в F */
+  var lastCol = HEADERS.length;
+  var head = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+  if (String(head[lastCol - 1] || '') === '' && sh.getLastRow() >= 0) {
+    sh.getRange(1, lastCol).setValue(HEADERS[lastCol - 1]).setFontWeight('bold');
+  }
+
   return sh;
 }
 
@@ -419,6 +637,7 @@ function readOrders() {
   var sh = getSheet();
   var values = sh.getDataRange().getValues();
   var out = [];
+
   for (var i = 1; i < values.length; i++) {
     var r = values[i];
     if (!r[0] && !r[1]) continue;
@@ -430,7 +649,8 @@ function readOrders() {
       id: id,
       address: String(r[1] == null ? '' : r[1]),
       createdAt: toIso(r[2]),
-      status: String(r[3] || 'pending') === 'accepted' ? 'accepted' : 'pending'
+      status: String(r[3] || 'pending') === 'accepted' ? 'accepted' : 'pending',
+      clientId: r.length > 5 ? String(r[5] == null ? '' : r[5]) : ''
     };
     var acc = toIso(r[4]);
     if (acc && o.status === 'accepted') o.acceptedAt = acc;
@@ -443,6 +663,7 @@ function readOrders() {
 function writeOrders(list) {
   var sh = getSheet();
   var rows = [];
+
   for (var i = 0; i < list.length; i++) {
     var o = list[i] || {};
     var id = String(o.id == null ? '' : o.id);
@@ -453,7 +674,8 @@ function writeOrders(list) {
       String(o.address == null ? '' : o.address),
       toIso(o.createdAt),
       o.status === 'accepted' ? 'accepted' : 'pending',
-      o.status === 'accepted' ? toIso(o.acceptedAt) : ''
+      o.status === 'accepted' ? toIso(o.acceptedAt) : '',
+      String(o.clientId == null ? '' : o.clientId)
     ]);
   }
 
