@@ -1,4 +1,5 @@
-/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App (GET/POST) + офлайн-копия в localStorage. Настройка Telegram и ИИ-консультанта — в админ-панели. */
+/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App, офлайн-копия в localStorage.
+   Пароль админ-панели проверяется ТОЛЬКО на сервере (Apps Script), здесь он не хранится и не сравнивается. */
 (function () {
   'use strict';
 
@@ -6,37 +7,26 @@
      1. КОНСТАНТЫ
      ========================================================= */
 
-  /* ---------------------------------------------------------
-     DB_URL — адрес Web App из Google Apps Script (мини-API поверх
-     Google Таблицы). Один адрес на все устройства.
-
-     Подключённый Web App:
-       https://script.google.com/macros/s/AKfycbz9C5qu1rcW9Ej3SHRgSjdPnkw2x1dlOxCOWAJfD0pHLB_fzcsIiiKdcA06F7g6jV5U/exec
-
-     Секреты (BOT_TOKEN, CHAT_ID, AI_KEY) хранятся НЕ здесь, а в
-     PropertiesService Apps Script и вводятся в админ-панели.
-     --------------------------------------------------------- */
+  /* Адрес Web App из Google Apps Script (мини-API поверх Google Таблицы) */
   const DB_URL = 'https://script.google.com/macros/s/AKfycbz9C5qu1rcW9Ej3SHRgSjdPnkw2x1dlOxCOWAJfD0pHLB_fzcsIiiKdcA06F7g6jV5U/exec';
 
-  const ADMIN_PASSWORD = 'admin';   // Пароль админ-панели
-  const LOGO_TAPS      = 5;         // 5 быстрых нажатий по логотипу → админка
+  const LOGO_TAPS = 5;   // 5 быстрых нажатий по логотипу → админка
 
-  const STORAGE_KEY    = 'egais_orders';        // локальная копия заявок
-  const CURRENT_KEY    = 'egais_current_order'; // номер последней заявки
-  const ADMIN_SESSION  = 'egais_admin_session'; // вход в админку на время вкладки
-  const AI_CHAT_KEY    = 'egais_ai_chat';       // история чата ИИ-консультанта
-  const AI_CHAT_MAX    = 20;                    // максимум сообщений в истории
+  const STORAGE_KEY   = 'egais_orders';        // кэш списка заявок с сервера
+  const OUTBOX_KEY    = 'egais_outbox';        // заявки, ещё не отправленные на сервер
+  const CURRENT_KEY   = 'egais_current_order'; // clientId текущей заявки
+  const ADMIN_SESSION = 'egais_admin_session'; // токен сессии админ-панели (только sessionStorage)
+  const AI_CHAT_KEY   = 'egais_ai_chat';       // история чата ИИ-консультанта
+  const AI_CHAT_MAX   = 20;
 
-  const NET_TIMEOUT = 12000;  // мс: ответ Apps Script (холодный старт 2–4 с)
-  const AI_TIMEOUT  = 45000;  // мс: ответ ИИ через Apps Script
+  const NET_TIMEOUT = 12000;  // мс: ответ Apps Script
+  const AI_TIMEOUT  = 60000;  // мс: ответ ИИ через Apps Script
   const SYNC_EVERY  = 30000;  // мс: как часто подтягиваем изменения
 
-  /* Настройки ИИ по умолчанию — только для показа в полях админки.
-     Ключ API здесь не хранится: он уходит в Apps Script и лежит в ScriptProperties. */
+  /* Значения по умолчанию для полей админки. Ключ API здесь не хранится. */
   const AI_URL_DEFAULT    = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
   const AI_MODEL_DEFAULT  = 'GigaChat/GigaChat-4-708B-A41';
   const AI_PROMPT_DEFAULT = 'Ты — вежливый и умный ИИ-консультант на сайте. Отвечай на русском языке, кратко, понятно и по делу на любые вопросы пользователя. Если не знаешь точного ответа — честно скажи об этом. Не ограничивайся темой ЕГАИС и УТМ; при вопросах о сайте и поддержке подскажи обратиться к кнопке «Техническая поддержка».';
-
   const AI_GREETING = 'Здравствуйте! Я ИИ-консультант. Чем могу помочь?';
 
   const CLOCK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
@@ -48,122 +38,66 @@
 
   /* =========================================================
      2. TELEGRAM-УВЕДОМЛЕНИЯ (ЗАГЛУШКА В БРАУЗЕРЕ)
-     ---------------------------------------------------------
-     Реальная отправка из браузера НЕ выполняется: токен в статичном
-     сайте увидел бы любой посетитель.
-
-     Реальные уведомления шлёт Google Apps Script (Code.gs): при
-     сохранении списка он находит новые заявки status "pending" и
-     отправляет их в Telegram. Токен и Chat ID вводятся в админ-панели
-     и хранятся в PropertiesService Apps Script.
-
-     Эта функция оставлена для локальной отладки — см. TODO ниже.
      ========================================================= */
   async function sendTelegramNotification(text) {
-    // TODO: настроить локально позже (реальные уведомления — в Code.gs, не здесь)
-    // const BOT_TOKEN = 'ВСТАВЬТЕ_ТОКЕН';
-    // const CHAT_ID = 'ВСТАВЬТЕ_CHAT_ID';
-    // await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-    //   method: 'POST',
-    //   headers: { 'Content-Type': 'application/json' },
-    //   body: JSON.stringify({ chat_id: CHAT_ID, text, parse_mode: 'HTML' })
-    // });
+    // TODO: реальные уведомления шлёт Apps Script (Code.gs), эта функция — для отладки
     console.log('[Telegram]', text);
   }
 
   /* =========================================================
-     3. ХРАНИЛИЩЕ: ОБЩИЙ СПИСОК (Google Apps Script) + ЛОКАЛЬНАЯ КОПИЯ
+     3. СЕТЬ: GET и POST к Apps Script
      ========================================================= */
 
-  function loadLocal() {
+  async function apiGet() {
+    if (!DB_URL) return { ok: false, error: 'DB_URL не задан' };
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT);
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function saveLocal(list) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    } catch (e) { /* приватный режим или переполнение — работаем в памяти */ }
-  }
-
-  function normalizeOrder(o) {
-    const out = {
-      id: String(o && o.id != null ? o.id : ''),
-      address: String((o && o.address) || ''),
-      createdAt: (o && o.createdAt) || new Date().toISOString(),
-      status: o && o.status === 'accepted' ? 'accepted' : 'pending'
-    };
-    if (o && o.acceptedAt) out.acceptedAt = o.acceptedAt;
-    return out;
-  }
-
-  /* Слияние локальных и общих заявок:
-     — по одному id остаётся одна запись; статус accepted важнее pending;
-     — если номер занят заявкой с другим адресом/временем (офлайн-создание
-       на двух устройствах), новой заявке выдаётся следующий свободный номер. */
-  function mergeOrders(local, remote) {
-    const all = []
-      .concat(Array.isArray(remote) ? remote : [])
-      .concat(Array.isArray(local) ? local : []);
-
-    const result = [];
-    const index = {};
-
-    function nextFreeId() {
-      let max = 0;
-      result.concat(all).forEach(function (o) {
-        const n = parseInt(o && o.id, 10);
-        if (!isNaN(n) && n > max) max = n;
+      const url = DB_URL + (DB_URL.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        cache: 'no-store',
+        redirect: 'follow',
+        signal: ctrl.signal
       });
-      return String(max + 1).padStart(4, '0').slice(-4);
+      if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
+      const data = await res.json().catch(function () { return null; });
+      if (!data) return { ok: false, error: 'Пустой ответ сервера' };
+      applyFlags(data);
+      return data;
+    } catch (e) {
+      return { ok: false, error: (e && e.name === 'AbortError') ? 'Сервер не ответил (таймаут)' : 'Нет связи с сервером' };
+    } finally {
+      clearTimeout(timer);
     }
-
-    all.forEach(function (raw) {
-      if (!raw || raw.id == null) return;
-      const id = String(raw.id);
-      if (index[id] === undefined) {
-        index[id] = result.length;
-        result.push(normalizeOrder(raw));
-        return;
-      }
-
-      const same = result[index[id]];
-      const o = normalizeOrder(raw);
-      const sameDoc = same.createdAt === o.createdAt && same.address === o.address;
-
-      if (sameDoc) {
-        if (o.status === 'accepted' && same.status !== 'accepted') {
-          same.status = 'accepted';
-          if (o.acceptedAt) same.acceptedAt = o.acceptedAt;
-        }
-        return;
-      }
-
-      const copy = o;
-      copy.id = nextFreeId();
-      index[copy.id] = result.length;
-      result.push(copy);
-    });
-
-    result.sort(function (a, b) { return new Date(a.createdAt) - new Date(b.createdAt); });
-    return result;
   }
 
-  function nextId(list) {
-    let max = 0;
-    (list || []).forEach(function (o) {
-      const n = parseInt(o && o.id, 10);
-      if (!isNaN(n) && n > max) max = n;
-    });
-    return String(max + 1).padStart(4, '0').slice(-4);
+  /* Content-Type text/plain — простой запрос без CORS-preflight (Apps Script не отвечает на OPTIONS) */
+  async function apiPost(payload, timeoutMs) {
+    if (!DB_URL) return { ok: false, error: 'Общее хранилище не настроено' };
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || NET_TIMEOUT);
+    try {
+      const res = await fetch(DB_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow',
+        signal: ctrl.signal
+      });
+      if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
+      const data = await res.json().catch(function () { return null; });
+      if (!data) return { ok: false, error: 'Пустой ответ сервера' };
+      applyFlags(data);
+      return data;
+    } catch (e) {
+      return { ok: false, error: (e && e.name === 'AbortError') ? 'Сервер не ответил (таймаут)' : 'Нет связи с сервером' };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
-  /* Флаги «настроено ли» из ответа Apps Script — ключи не приходят. */
   function applyFlags(data) {
     if (!data) return;
     if (typeof data.telegramConfigured === 'boolean') {
@@ -176,67 +110,65 @@
     }
   }
 
-  /* GET — читаем общий список заявок из Web App.
-     Параметр t — чтобы ни браузер, ни Apps Script не отдавали старый кеш. */
-  async function loadOrders() {
-    if (!DB_URL) throw new Error('DB_URL не задан');
-    const ctrl = new AbortController();
-    const timer = setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT);
-    try {
-      const url = DB_URL + (DB_URL.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
-      const res = await fetch(url, {
-        method: 'GET',
-        headers: { 'Accept': 'application/json' },
-        cache: 'no-store',
-        redirect: 'follow',
-        signal: ctrl.signal
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json().catch(function () { return null; });
-      if (data && data.ok === false) throw new Error(data.error || 'Ошибка скрипта');
-      applyFlags(data);
-      return data && Array.isArray(data.orders) ? data.orders : [];
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /* POST — отправляем весь список заявок в Web App.
-     Важно: Content-Type text/plain, а не application/json — это «простой»
-     запрос без CORS-preflight (Apps Script не отвечает на OPTIONS и не
-     поддерживает PUT). Тело — JSON-текст, скрипт разбирает его сам. */
-  async function saveOrders(list) {
-    if (!DB_URL) throw new Error('DB_URL не задан');
-    const ctrl = new AbortController();
-    const timer = setTimeout(function () { ctrl.abort(); }, NET_TIMEOUT);
-    try {
-      const res = await fetch(DB_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ orders: list }),
-        redirect: 'follow',
-        signal: ctrl.signal
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json().catch(function () { return null; });
-      if (data && data.ok === false) throw new Error(data.error || 'Ошибка скрипта');
-      applyFlags(data);
-      return true;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
   /* =========================================================
-     4. СОСТОЯНИЕ
+     4. ЛОКАЛЬНОЕ ХРАНИЛИЩЕ
      ========================================================= */
-  let orders = loadLocal();        // кэш заявок для отрисовки
-  let offline = false;             // связь с общим хранилищем потеряна
-  let telegramConfigured = null;   // null — ещё не спрашивали сервер
-  let aiConfigured = null;         // null — ещё не спрашивали сервер
+
+  function loadJson(key, def) {
+    try {
+      const raw = localStorage.getItem(key);
+      const v = raw ? JSON.parse(raw) : def;
+      return Array.isArray(def) ? (Array.isArray(v) ? v : def) : v;
+    } catch (e) { return def; }
+  }
+
+  function saveJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+  }
+
+  function loadCache() { return loadJson(STORAGE_KEY, []); }
+  function saveCache(list) { saveJson(STORAGE_KEY, list); }
+
+  function loadOutbox() { return loadJson(OUTBOX_KEY, []); }
+  function saveOutbox(list) { saveJson(OUTBOX_KEY, list); }
+
+  function newClientId() {
+    try {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    } catch (e) {}
+    return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
 
   /* =========================================================
-     5. ПЛАШКА СОСТОЯНИЯ СВЯЗИ
+     5. СОСТОЯНИЕ
+     ========================================================= */
+  let orders = loadCache();
+  let offline = false;
+  let telegramConfigured = null;
+  let aiConfigured = null;
+  let adminGranted = false;   // сессия подтверждена сервером в этой вкладке
+
+  /* Видимый список: кэш сервера + ещё не отправленные локальные заявки */
+  function localView() {
+    const cached = loadCache();
+    const outbox = loadOutbox();
+    const seen = {};
+    cached.forEach(function (o) { if (o.clientId) seen[o.clientId] = true; });
+
+    const pending = outbox
+      .filter(function (o) { return !seen[o.clientId]; })
+      .map(function (o) {
+        return {
+          clientId: o.clientId, id: '', address: o.address,
+          createdAt: o.createdAt, status: 'pending', _pending: true
+        };
+      });
+
+    return pending.concat(cached);
+  }
+
+  /* =========================================================
+     6. ПЛАШКА СОСТОЯНИЯ СВЯЗИ
      ========================================================= */
   let syncBar = null;
   let syncBarTimer = null;
@@ -294,13 +226,13 @@
   }
 
   /* =========================================================
-     6. СИНХРОНИЗАЦИЯ
+     7. СИНХРОНИЗАЦИЯ ЗАЯВОК
      ========================================================= */
   let syncing = false;
 
   async function syncOrders() {
     if (!DB_URL) {
-      orders = loadLocal();
+      orders = localView();
       setSyncBar('local');
       refreshAll();
       return orders;
@@ -309,282 +241,45 @@
     syncing = true;
 
     try {
-      const remote = await loadOrders();
-      const merged = mergeOrders(loadLocal(), remote);
-      const remoteNorm = mergeOrders([], remote);
-
-      if (JSON.stringify(merged) !== JSON.stringify(remoteNorm)) {
-        await saveOrders(merged);
+      /* 1) Отправляем заявки, созданные офлайн */
+      const queue = loadOutbox().slice();
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        const res = await apiPost({
+          action: 'createOrder',
+          clientId: item.clientId,
+          address: item.address,
+          createdAt: item.createdAt
+        });
+        if (res && (res.ok || res.error === 'DUPLICATE')) {
+          saveOutbox(loadOutbox().filter(function (x) { return x.clientId !== item.clientId; }));
+        }
       }
 
-      orders = merged;
-      saveLocal(merged);
+      /* 2) Читаем общий список */
+      const data = await apiGet();
+      if (!data || data.ok === false) throw new Error((data && data.error) || 'Ошибка сервера');
+
+      orders = Array.isArray(data.orders) ? data.orders : [];
+      saveCache(orders);
 
       const wasOffline = offline;
       offline = false;
       setSyncBar(wasOffline ? 'restored' : 'online');
     } catch (e) {
       offline = true;
-      orders = loadLocal();
+      orders = localView();
       setSyncBar('offline');
     } finally {
       syncing = false;
     }
 
-    updateTelegramStatus();
-    updateAiStatus();
     refreshAll();
     return orders;
   }
 
   /* =========================================================
-     6.1 ОБЩИЕ ДЕЙСТВИЯ В APPS SCRIPT
-     ========================================================= */
-  async function postAction(payload, timeoutMs) {
-    if (!DB_URL) return { ok: false, error: 'Общее хранилище не настроено' };
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || NET_TIMEOUT);
-    try {
-      var res = await fetch(DB_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload),
-        redirect: 'follow',
-        signal: ctrl.signal
-      });
-      if (!res.ok) return { ok: false, error: 'HTTP ' + res.status };
-      var data = await res.json().catch(function () { return null; });
-      if (!data) return { ok: false, error: 'Пустой ответ сервера' };
-      applyFlags(data);
-      return data;
-    } catch (e) {
-      var msg = (e && e.name === 'AbortError') ? 'Сервер не ответил (таймаут)' : 'Нет связи с сервером';
-      return { ok: false, error: msg };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /* =========================================================
-     6.2 БЛОКИ АДМИН-ПАНЕЛИ (Telegram + ИИ)
-     ---------------------------------------------------------
-     Строятся из JS перед кнопкой «Очистить всё». Токены в браузере
-     не сохраняются: уходят POST-запросом в Apps Script.
-     ========================================================= */
-  let tgUi = null;
-  let aiUi = null;
-
-  function buildTelegramBlock() {
-    if (tgUi || !btnClearAll || !adminPanel) return tgUi;
-
-    var card = document.createElement('div');
-    card.className = 'card';
-    card.id = 'tgCard';
-    card.innerHTML = '' +
-      '<div class="tg-head">' +
-        '<div>' +
-          '<div class="tg-title">Telegram-уведомления</div>' +
-          '<div class="tg-sub">Новые заявки приходят в Telegram</div>' +
-        '</div>' +
-        '<span class="tg-pill" id="tgStatus">Проверяем…</span>' +
-      '</div>' +
-      '<label class="field-label" for="tgToken">Токен бота</label>' +
-      '<input class="field input-single" type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
-      '<label class="field-label" for="tgChat">Chat ID</label>' +
-      '<input class="field input-single" id="tgChat" placeholder="числовой id" inputmode="numeric" autocomplete="off" spellcheck="false">' +
-      '<p class="field-hint">Токен выдаёт @BotFather, Chat ID — бот @userinfobot. Хранятся только в Google Apps Script и в браузере не сохраняются.</p>' +
-      '<button type="button" class="btn btn-primary btn-block btn-sm" id="tgSave">Сохранить</button>' +
-      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="tgTest">Отправить тест</button>' +
-      '<p class="refresh-note" id="tgNote" aria-live="polite"></p>';
-
-    btnClearAll.parentNode.insertBefore(card, btnClearAll);
-
-    tgUi = {
-      card:   card,
-      status: card.querySelector('#tgStatus'),
-      token:  card.querySelector('#tgToken'),
-      chat:   card.querySelector('#tgChat'),
-      save:   card.querySelector('#tgSave'),
-      test:   card.querySelector('#tgTest'),
-      note:   card.querySelector('#tgNote')
-    };
-
-    tgUi.save.addEventListener('click', onTgSave);
-    tgUi.test.addEventListener('click', onTgTest);
-
-    updateTelegramStatus();
-    return tgUi;
-  }
-
-  function buildAiBlock() {
-    if (aiUi || !btnClearAll || !adminPanel) return aiUi;
-
-    var card = document.createElement('div');
-    card.className = 'card';
-    card.id = 'aiCard';
-    card.innerHTML = '' +
-      '<div class="tg-head">' +
-        '<div>' +
-          '<div class="tg-title">Настройки ИИ (ЕГАИС-Гид)</div>' +
-          '<div class="tg-sub">Cloud.ru Foundation Models · OpenAI-совместимый API</div>' +
-        '</div>' +
-        '<span class="tg-pill" id="aiStatus">Проверяем…</span>' +
-      '</div>' +
-      '<label class="field-label" for="aiUrl">API URL</label>' +
-      '<input class="field input-single" id="aiUrl" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
-      '<label class="field-label" for="aiKey">API-ключ / Токен</label>' +
-      '<input class="field input-single" type="password" id="aiKey" placeholder="ключ из Cloud.ru" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
-      '<label class="field-label" for="aiModel">Модель</label>' +
-      '<input class="field input-single" id="aiModel" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
-      '<label class="field-label" for="aiPrompt">Системный промпт</label>' +
-      '<textarea class="field" id="aiPrompt" rows="4"></textarea>' +
-      '<p class="field-hint">Ключ хранится только в Google Apps Script (ScriptProperties) и в браузере не сохраняется. Пустое поле ключа не затирает уже сохранённый.</p>' +
-      '<button type="button" class="btn btn-primary btn-block btn-sm" id="aiSave">Сохранить</button>' +
-      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="aiTest">Проверить ИИ</button>' +
-      '<p class="refresh-note" id="aiNote" aria-live="polite"></p>';
-
-    btnClearAll.parentNode.insertBefore(card, btnClearAll);
-
-    aiUi = {
-      card:   card,
-      status: card.querySelector('#aiStatus'),
-      url:    card.querySelector('#aiUrl'),
-      key:    card.querySelector('#aiKey'),
-      model:  card.querySelector('#aiModel'),
-      prompt: card.querySelector('#aiPrompt'),
-      save:   card.querySelector('#aiSave'),
-      test:   card.querySelector('#aiTest'),
-      note:   card.querySelector('#aiNote')
-    };
-
-    /* Значения по умолчанию в полях — не секреты, их можно показать */
-    aiUi.url.value = AI_URL_DEFAULT;
-    aiUi.model.value = AI_MODEL_DEFAULT;
-    aiUi.prompt.value = AI_PROMPT_DEFAULT;
-
-    aiUi.save.addEventListener('click', onAiSave);
-    aiUi.test.addEventListener('click', onAiTest);
-
-    updateAiStatus();
-    return aiUi;
-  }
-
-  function setNote(el, text, kind) {
-    if (!el) return;
-    el.textContent = text || '';
-    el.style.color = kind === 'ok' ? '#1a8f45' : (kind === 'err' ? '#c62828' : '');
-  }
-
-  function paintPill(el, flag) {
-    if (!el) return;
-    if (flag === true) { el.textContent = 'Подключено'; el.classList.add('pill-ok'); }
-    else if (flag === false) { el.textContent = 'Не настроено'; el.classList.remove('pill-ok'); }
-    else { el.textContent = 'Проверяем…'; el.classList.remove('pill-ok'); }
-  }
-
-  function updateTelegramStatus() { if (tgUi) paintPill(tgUi.status, telegramConfigured); }
-  function updateAiStatus() { if (aiUi) paintPill(aiUi.status, aiConfigured); }
-
-  async function onTgSave() {
-    if (!tgUi) return;
-    var token = tgUi.token.value.trim();
-    var chatId = tgUi.chat.value.trim();
-
-    if (!token && !chatId) {
-      setNote(tgUi.note, 'Введите токен бота и Chat ID.', 'err');
-      return;
-    }
-
-    var label = tgUi.save.textContent;
-    tgUi.save.disabled = true;
-    tgUi.save.textContent = 'Сохраняем…';
-    setNote(tgUi.note, '');
-
-    var res = await postAction({ action: 'saveTelegramSettings', token: token, chatId: chatId });
-
-    tgUi.save.disabled = false;
-    tgUi.save.textContent = label;
-
-    if (res && res.ok) {
-      updateTelegramStatus();
-      tgUi.token.value = '';
-      tgUi.chat.value = '';
-      setNote(tgUi.note, telegramConfigured ? 'Сохранено — уведомления включены.' : 'Сохранено. Укажите и токен, и Chat ID.', 'ok');
-    } else {
-      setNote(tgUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
-    }
-  }
-
-  async function onTgTest() {
-    if (!tgUi) return;
-    var label = tgUi.test.textContent;
-    tgUi.test.disabled = true;
-    tgUi.test.textContent = 'Отправляем…';
-    setNote(tgUi.note, '');
-
-    var res = await postAction({ action: 'testTelegram' });
-
-    tgUi.test.disabled = false;
-    tgUi.test.textContent = label;
-
-    if (res && res.ok) setNote(tgUi.note, 'Тест отправлен — проверьте Telegram.', 'ok');
-    else setNote(tgUi.note, 'Не отправлено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
-  }
-
-  async function onAiSave() {
-    if (!aiUi) return;
-    var promptText = aiUi.prompt.value.trim();
-
-    var payload = {
-      action: 'saveAiSettings',
-      aiUrl: aiUi.url.value.trim(),
-      aiKey: aiUi.key.value.trim(),
-      aiModel: aiUi.model.value.trim(),
-      /* Пустое поле → Apps Script сотрёт сохранённый промпт,
-         и ИИ будет работать с актуальным промптом по умолчанию. */
-      aiSystemPrompt: promptText
-    };
-
-    var label = aiUi.save.textContent;
-    aiUi.save.disabled = true;
-    aiUi.save.textContent = 'Сохраняем…';
-    setNote(aiUi.note, '');
-
-    var res = await postAction(payload);
-
-    aiUi.save.disabled = false;
-    aiUi.save.textContent = label;
-
-    if (res && res.ok) {
-      updateAiStatus();
-      aiUi.key.value = '';
-      if (!promptText) {
-        aiUi.prompt.value = AI_PROMPT_DEFAULT;
-      }
-      setNote(aiUi.note, aiConfigured ? 'Сохранено — ИИ подключён.' : 'Сохранено. Укажите API-ключ.', 'ok');
-    } else {
-      setNote(aiUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
-    }
-  }
-
-  async function onAiTest() {
-    if (!aiUi) return;
-    var label = aiUi.test.textContent;
-    aiUi.test.disabled = true;
-    aiUi.test.textContent = 'Проверяем…';
-    setNote(aiUi.note, '');
-
-    var res = await postAction({ action: 'testAi' }, AI_TIMEOUT);
-
-    aiUi.test.disabled = false;
-    aiUi.test.textContent = label;
-
-    if (res && res.ok) setNote(aiUi.note, 'Ответ ИИ: ' + (res.reply || 'ок'), 'ok');
-    else setNote(aiUi.note, 'Ошибка: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
-  }
-
-  /* =========================================================
-     7. УТИЛИТЫ
+     8. УТИЛИТЫ
      ========================================================= */
   function formatDate(iso) {
     const d = new Date(iso);
@@ -601,8 +296,14 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  function setNote(el, text, kind) {
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = kind === 'ok' ? '#1a8f45' : (kind === 'err' ? '#c62828' : '');
+  }
+
   /* =========================================================
-     8. ЭЛЕМЕНТЫ
+     9. ЭЛЕМЕНТЫ
      ========================================================= */
   const $ = function (id) { return document.getElementById(id); };
 
@@ -651,7 +352,7 @@
   let currentScreen = 'home';
 
   /* =========================================================
-     9. НАВИГАЦИЯ ПО ЭКРАНАМ
+     10. НАВИГАЦИЯ
      ========================================================= */
   function showScreen(name) {
     Object.keys(screens).forEach(function (key) {
@@ -662,7 +363,7 @@
   }
 
   /* =========================================================
-     10. БЕЙДЖ НОВЫХ ЗАЯВОК
+     11. БЕЙДЖ НОВЫХ ЗАЯВОК
      ========================================================= */
   let lastBadgePending = 0;
 
@@ -688,16 +389,21 @@
 
   function refreshAll() {
     updateBadge();
-    if (currentScreen === 'admin' && isAdminAuthed()) renderAdmin();
+    if (currentScreen === 'admin' && adminGranted) renderAdmin();
     if (currentScreen === 'status') {
-      const id = localStorage.getItem(CURRENT_KEY);
-      const cur = id ? orders.find(function (o) { return o.id === id; }) : null;
+      const cur = currentOrder();
       if (cur) renderStatus(cur);
     }
   }
 
+  function currentOrder() {
+    const cid = localStorage.getItem(CURRENT_KEY);
+    if (!cid) return null;
+    return orders.find(function (o) { return o.clientId === cid; }) || null;
+  }
+
   /* =========================================================
-     11. ЭКРАН 2 — ФОРМА ЗАЯВКИ
+     12. ЭКРАН 2 — ФОРМА ЗАЯВКИ
      ========================================================= */
   function openForm() {
     addressInput.value = '';
@@ -728,42 +434,48 @@
     btnSubmit.disabled = true;
     btnSubmit.textContent = 'Отправляем…';
 
+    const clientId = newClientId();
     const order = {
-      id: nextId(orders),
+      clientId: clientId,
+      id: '',
       address: address,
       createdAt: new Date().toISOString(),
       status: 'pending'
     };
 
-    // 1) Сначала сохраняем на устройстве — заявка не потеряется без сети
-    orders = orders.concat([order]);
-    saveLocal(orders);
-    localStorage.setItem(CURRENT_KEY, order.id);
+    /* 1) Сначала сохраняем на устройстве — заявка не потеряется без сети */
+    const outbox = loadOutbox();
+    outbox.push(order);
+    saveOutbox(outbox);
+    localStorage.setItem(CURRENT_KEY, clientId);
 
+    orders = localView();
     updateBadge();
     renderStatus(order);
     showScreen('status');
     refreshNote.textContent = dbNote('');
 
-    sendTelegramNotification(
-      '🆕 Новая заявка №' + order.id + '\nАдрес: ' + order.address + '\nВремя: ' + formatDate(order.createdAt)
-    );
+    sendTelegramNotification('🆕 Новая заявка: ' + order.address);
 
     btnSubmit.textContent = label;
     btnSubmit.disabled = addressInput.value.trim().length < 5;
 
-    // 2) Отправляем в общий список (уведомление в Telegram шлёт Apps Script)
-    if (DB_URL) await syncOrders();
+    /* 2) Отправляем на сервер (номер присвоит Apps Script) */
+    if (DB_URL) {
+      await syncOrders();
+      const cur = currentOrder();
+      if (cur) renderStatus(cur);
+    }
   });
 
   function dbNote(text) {
     if (!DB_URL) return text || 'Заявка сохранена на этом устройстве: общее хранилище не настроено.';
-    if (offline) return 'Нет связи с общим хранилищем — заявка отправлена, когда связь появится.';
+    if (offline) return 'Нет связи с общим хранилищем — заявка отправится, когда связь появится.';
     return text || '';
   }
 
   /* =========================================================
-     12. ЭКРАН 3 — СТАТУС
+     13. ЭКРАН 3 — СТАТУС
      ========================================================= */
   function renderStatus(order) {
     if (!order) return;
@@ -776,23 +488,24 @@
     statusTitle.textContent = accepted ? 'Накладные приняты' : 'Ваша заявка в обработке';
     statusSub.textContent = accepted
       ? 'Накладные успешно приняты. Спасибо за обращение.'
-      : 'Заявка №' + order.id + ' принята. Ожидайте подтверждения.';
+      : (order.id
+          ? 'Заявка №' + order.id + ' принята. Ожидайте подтверждения.'
+          : 'Заявка сохранена. Ожидайте подтверждения.');
 
-    detailNumber.textContent = '№' + order.id;
+    detailNumber.textContent = order.id ? '№' + order.id : '—';
     detailAddress.textContent = order.address;
     detailDate.textContent = formatDate(order.createdAt);
   }
 
   async function refreshCurrentOrder(showMessage) {
-    const id = localStorage.getItem(CURRENT_KEY);
-    if (!id) {
+    if (!localStorage.getItem(CURRENT_KEY)) {
       if (showMessage) refreshNote.textContent = 'Заявка не найдена. Оформите новую заявку.';
       return null;
     }
 
     if (DB_URL) await syncOrders();
 
-    const order = orders.find(function (o) { return o.id === id; }) || null;
+    const order = currentOrder();
     if (!order) {
       if (showMessage) refreshNote.textContent = 'Заявка не найдена. Оформите новую заявку.';
       return null;
@@ -825,21 +538,21 @@
   btnNewOrder.addEventListener('click', openForm);
 
   /* =========================================================
-     13. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА И ИИ-КОНСУЛЬТАНТ
+     14. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА И ИИ-КОНСУЛЬТАНТ
      ========================================================= */
   function openModal(id) {
-    var m = $(id);
+    const m = $(id);
     if (!m) return;
     m.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     if (id === 'aiModal') {
       renderChat();
-      setTimeout(function () { var inp = $('aiInput'); if (inp) inp.focus(); }, 200);
+      setTimeout(function () { const inp = $('aiInput'); if (inp) inp.focus(); }, 200);
     }
   }
 
   function closeModal(id) {
-    var m = $(id);
+    const m = $(id);
     if (!m) return;
     m.classList.add('hidden');
     document.body.style.overflow = '';
@@ -850,7 +563,7 @@
   if (btnAiChat) btnAiChat.addEventListener('click', function () { openModal('aiModal'); });
 
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-close]');
+    const el = e.target.closest('[data-close]');
     if (el) closeModal(el.getAttribute('data-close'));
   });
 
@@ -858,7 +571,7 @@
     if (e.key === 'Escape') { closeModal('aiModal'); closeModal('supportModal'); }
   });
 
-  /* --- чат ИИ-консультанта: история в localStorage, максимум 20 сообщений --- */
+  /* --- чат ИИ-консультанта --- */
   let chatHistory = [];
   let chatBusy = false;
 
@@ -894,9 +607,9 @@
   function showTyping(on) {
     const box = $('aiMessages');
     if (!box) return;
-    var t = box.querySelector('.typing');
+    const t = box.querySelector('.typing');
     if (on && !t) {
-      var el = document.createElement('div');
+      const el = document.createElement('div');
       el.className = 'typing';
       el.textContent = 'Печатает…';
       box.appendChild(el);
@@ -909,7 +622,7 @@
   function appendError(text) {
     const box = $('aiMessages');
     if (!box) return;
-    var err = document.createElement('div');
+    const err = document.createElement('div');
     err.className = 'bubble bubble-ai bubble-error';
     err.textContent = text;
     box.appendChild(err);
@@ -923,23 +636,23 @@
   }
 
   async function sendChat(text) {
-    var q = String(text || '').trim();
+    const q = String(text || '').trim();
     if (!q || chatBusy) return;
 
     chatBusy = true;
-    var sendBtn = $('aiSend');
+    const sendBtn = $('aiSend');
     if (sendBtn) sendBtn.disabled = true;
 
     chatHistory.push({ role: 'user', content: q });
     saveChat();
     renderChat();
 
-    var inp = $('aiInput');
+    const inp = $('aiInput');
     if (inp) { inp.value = ''; autoGrow(inp); }
 
     showTyping(true);
 
-    var res = await postAction({ action: 'aiChat', messages: chatHistory }, AI_TIMEOUT);
+    const res = await apiPost({ action: 'aiChat', messages: chatHistory }, AI_TIMEOUT);
 
     showTyping(false);
 
@@ -966,15 +679,15 @@
     });
   }
 
-  var quickBox = $('aiQuick');
+  const quickBox = $('aiQuick');
   if (quickBox) {
     quickBox.addEventListener('click', function (e) {
-      var chip = e.target.closest('[data-q]');
+      const chip = e.target.closest('[data-q]');
       if (chip) sendChat(chip.getAttribute('data-q'));
     });
   }
 
-  var aiClear = $('aiClear');
+  const aiClear = $('aiClear');
   if (aiClear) {
     aiClear.addEventListener('click', function () {
       chatHistory = [];
@@ -984,46 +697,116 @@
   }
 
   /* =========================================================
-     14. АДМИН-ПАНЕЛЬ
+     15. АДМИН-ПАНЕЛЬ: ВХОД ТОЛЬКО ЧЕРЕЗ СЕРВЕР
      ========================================================= */
-  function isAdminAuthed() {
-    return sessionStorage.getItem(ADMIN_SESSION) === '1';
+
+  function getToken() { return sessionStorage.getItem(ADMIN_SESSION) || ''; }
+  function setToken(t) {
+    if (t) sessionStorage.setItem(ADMIN_SESSION, t);
+    else sessionStorage.removeItem(ADMIN_SESSION);
   }
 
-  function openAdmin() {
-    showScreen('admin');
-    updateAdminView();
-    if (isAdminAuthed()) {
-      renderAdmin();
-      if (DB_URL) syncOrders();
+  /* Вызов действия админки с токеном сессии */
+  async function adminApi(action, payload, timeoutMs) {
+    const body = Object.assign({ action: action, session: getToken() }, payload || {});
+    const res = await apiPost(body, timeoutMs);
+    if (res && res.error === 'NO_ACCESS') {
+      setToken('');
+      adminGranted = false;
+      showAdminLogin('Нет доступа: сессия истекла. Войдите снова.');
     }
+    return res;
   }
 
-  function updateAdminView() {
-    const authed = isAdminAuthed();
-    adminLogin.classList.toggle('hidden', authed);
-    adminPanel.classList.toggle('hidden', !authed);
-    adminError.classList.add('hidden');
-    if (authed) {
-      buildTelegramBlock();
-      buildAiBlock();
-      renderAdmin();
-      updateTelegramStatus();
-      updateAiStatus();
-    } else {
-      adminPassword.focus();
-    }
-  }
-
-  function tryAdminLogin() {
-    if (adminPassword.value === ADMIN_PASSWORD) {
-      sessionStorage.setItem(ADMIN_SESSION, '1');
-      adminPassword.value = '';
-      updateAdminView();
-      if (DB_URL) syncOrders();
-    } else {
+  function showAdminLogin(message) {
+    adminGranted = false;
+    adminLogin.classList.remove('hidden');
+    adminPanel.classList.add('hidden');
+    adminError.textContent = message || 'Неверный пароль. Попробуйте ещё раз.';
+    adminError.classList.add('hidden');   // показываем только при ошибке входа
+    if (message) {
+      adminError.textContent = message;
       adminError.classList.remove('hidden');
+    }
+    btnAdminLogin.disabled = false;
+    btnAdminLogin.textContent = 'Войти';
+    try { adminPassword.focus(); } catch (e) {}
+  }
+
+  function showAdminPanel() {
+    adminGranted = true;
+    adminLogin.classList.add('hidden');
+    adminPanel.classList.remove('hidden');
+    adminError.classList.add('hidden');
+    buildAdminMsg();
+    buildTelegramBlock();
+    buildAiBlock();
+    buildPwdBlock();
+    renderAdmin();
+    updateTelegramStatus();
+    updateAiStatus();
+  }
+
+  let adminMsgEl = null;
+
+  function buildAdminMsg() {
+    if (adminMsgEl || !ordersList) return adminMsgEl;
+    adminMsgEl = document.createElement('p');
+    adminMsgEl.id = 'adminMsg';
+    adminMsgEl.className = 'refresh-note';
+    adminMsgEl.setAttribute('aria-live', 'polite');
+    ordersList.parentNode.insertBefore(adminMsgEl, ordersList);
+    return adminMsgEl;
+  }
+
+  function setAdminMsg(text, kind) {
+    if (!adminMsgEl) return;
+    adminMsgEl.textContent = text || '';
+    adminMsgEl.style.color = kind === 'ok' ? '#1a8f45' : (kind === 'err' ? '#c62828' : '');
+  }
+
+  async function openAdmin() {
+    showScreen('admin');
+
+    if (getToken()) {
+      const res = await apiPost({ action: 'adminCheck', session: getToken() });
+      if (res && res.ok) {
+        showAdminPanel();
+        if (DB_URL) syncOrders();
+        return;
+      }
+      setToken('');
+    }
+
+    showAdminLogin();
+  }
+
+  async function tryAdminLogin() {
+    const pwd = adminPassword.value;
+    if (!pwd) {
+      adminError.textContent = 'Введите пароль';
+      adminError.classList.remove('hidden');
+      return;
+    }
+
+    btnAdminLogin.disabled = true;
+    btnAdminLogin.textContent = 'Проверяем…';
+    adminError.classList.add('hidden');
+
+    const res = await apiPost({ action: 'adminLogin', password: pwd });
+
+    btnAdminLogin.disabled = false;
+    btnAdminLogin.textContent = 'Войти';
+
+    if (res && res.ok && res.token) {
+      setToken(res.token);
       adminPassword.value = '';
+      showAdminPanel();
+      if (DB_URL) syncOrders();
+    } else {
+      adminPassword.value = '';
+      adminError.textContent = (res && res.error) || 'Неверный пароль. Попробуйте ещё раз.';
+      adminError.classList.remove('hidden');
       adminPassword.focus();
     }
   }
@@ -1037,6 +820,8 @@
     if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search);
     showScreen('home');
   });
+
+  /* ---------- Список заявок ---------- */
 
   function renderAdmin() {
     const list = orders.slice().sort(function (a, b) {
@@ -1058,7 +843,7 @@
       return '' +
         '<div class="card order-card">' +
           '<div class="order-head">' +
-            '<span class="order-number">Заявка №' + esc(o.id) + '</span>' +
+            '<span class="order-number">Заявка №' + esc(o.id || '—') + '</span>' +
             '<span class="pill ' + (done ? 'pill-ok' : 'pill-wait') + '">' + (done ? 'Принята' : 'В обработке') + '</span>' +
           '</div>' +
           '<div class="order-address">' + esc(o.address) + '</div>' +
@@ -1073,56 +858,325 @@
   ordersList.addEventListener('click', async function (event) {
     const btn = event.target.closest('[data-accept]');
     if (!btn) return;
+
     btn.disabled = true;
     btn.textContent = 'Принимаем…';
+    setAdminMsg('');
 
     const id = btn.getAttribute('data-accept');
-    let accepted = null;
+    const res = await adminApi('acceptOrder', { id: id });
 
-    orders = mergeOrders(orders.map(function (o) {
-      if (o.id === id && o.status !== 'accepted') {
-        accepted = { id: o.id, address: o.address };
-        return Object.assign({}, o, { status: 'accepted', acceptedAt: new Date().toISOString() });
+    if (res && res.ok) {
+      if (Array.isArray(res.orders)) {
+        orders = res.orders;
+        saveCache(orders);
       }
-      return o;
-    }), []);
-    saveLocal(orders);
-
-    if (accepted) {
-      sendTelegramNotification('✅ Заявка №' + accepted.id + ' принята\nАдрес: ' + accepted.address);
+      setAdminMsg('Заявка №' + id + ' принята.', 'ok');
+    } else {
+      setAdminMsg('Не удалось принять: ' + ((res && res.error) || 'ошибка'), 'err');
     }
 
     renderAdmin();
     updateBadge();
-
-    if (DB_URL) await syncOrders();
+    if (DB_URL) syncOrders();
   });
 
   btnClearAll.addEventListener('click', async function () {
-    const question = DB_URL
-      ? 'Удалить все заявки? Это очистит общий список для всех устройств.'
-      : 'Удалить все заявки? Действие необратимо.';
-    if (!window.confirm(question)) return;
+    if (!window.confirm('Удалить все заявки? Это очистит общий список для всех устройств.')) return;
 
-    orders = [];
-    saveLocal([]);
-    localStorage.removeItem(CURRENT_KEY);
+    setAdminMsg('');
+    const res = await adminApi('clearOrders');
+
+    if (res && res.ok) {
+      orders = [];
+      saveCache([]);
+      saveOutbox([]);
+      localStorage.removeItem(CURRENT_KEY);
+      setAdminMsg('Список заявок очищен.', 'ok');
+    } else {
+      setAdminMsg('Не удалось очистить: ' + ((res && res.error) || 'ошибка'), 'err');
+    }
+
     renderAdmin();
     updateBadge();
-
-    if (DB_URL) {
-      try {
-        await saveOrders([]);
-        offline = false;
-      } catch (e) {
-        offline = true;
-        setSyncBar('offline');
-      }
-    }
   });
 
   /* =========================================================
-     15. ДОСТУП К АДМИН-ПАНЕЛИ: #admin И 5 НАЖАТИЙ ПО ЛОГОТИПУ
+     16. БЛОКИ АДМИН-ПАНЕЛИ: Telegram, ИИ, пароль, выход
+     ========================================================= */
+  let tgUi = null;
+  let aiUi = null;
+  let pwdUi = null;
+
+  function buildTelegramBlock() {
+    if (tgUi || !btnClearAll || !adminPanel) return tgUi;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'tgCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Telegram-уведомления</div>' +
+          '<div class="tg-sub">Новые заявки приходят в Telegram</div>' +
+        '</div>' +
+        '<span class="tg-pill" id="tgStatus">Проверяем…</span>' +
+      '</div>' +
+      '<label class="field-label" for="tgToken">Токен бота</label>' +
+      '<input class="field input-single" type="password" id="tgToken" placeholder="123456789:AA..." autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
+      '<label class="field-label" for="tgChat">Chat ID</label>' +
+      '<input class="field input-single" id="tgChat" placeholder="числовой id" inputmode="numeric" autocomplete="off" spellcheck="false">' +
+      '<p class="field-hint">Токен выдаёт @BotFather, Chat ID — бот @userinfobot. Хранятся только в Google Apps Script.</p>' +
+      '<button type="button" class="btn btn-primary btn-block btn-sm" id="tgSave">Сохранить</button>' +
+      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="tgTest">Отправить тест</button>' +
+      '<p class="refresh-note" id="tgNote" aria-live="polite"></p>';
+
+    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+
+    tgUi = {
+      status: card.querySelector('#tgStatus'),
+      token:  card.querySelector('#tgToken'),
+      chat:   card.querySelector('#tgChat'),
+      save:   card.querySelector('#tgSave'),
+      test:   card.querySelector('#tgTest'),
+      note:   card.querySelector('#tgNote')
+    };
+
+    tgUi.save.addEventListener('click', onTgSave);
+    tgUi.test.addEventListener('click', onTgTest);
+    updateTelegramStatus();
+    return tgUi;
+  }
+
+  function buildAiBlock() {
+    if (aiUi || !btnClearAll || !adminPanel) return aiUi;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'aiCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Настройки ИИ (ЕГАИС-Гид)</div>' +
+          '<div class="tg-sub">Cloud.ru Foundation Models · OpenAI-совместимый API</div>' +
+        '</div>' +
+        '<span class="tg-pill" id="aiStatus">Проверяем…</span>' +
+      '</div>' +
+      '<label class="field-label" for="aiUrl">API URL</label>' +
+      '<input class="field input-single" id="aiUrl" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
+      '<label class="field-label" for="aiKey">API-ключ / Токен</label>' +
+      '<input class="field input-single" type="password" id="aiKey" placeholder="ключ из Cloud.ru" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">' +
+      '<label class="field-label" for="aiModel">Модель</label>' +
+      '<input class="field input-single" id="aiModel" autocomplete="off" spellcheck="false" style="margin-bottom:12px">' +
+      '<label class="field-label" for="aiPrompt">Системный промпт</label>' +
+      '<textarea class="field" id="aiPrompt" rows="4"></textarea>' +
+      '<p class="field-hint">Ключ хранится только в Google Apps Script. Пустое поле ключа не затирает сохранённый.</p>' +
+      '<button type="button" class="btn btn-primary btn-block btn-sm" id="aiSave">Сохранить</button>' +
+      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="aiTest">Проверить ИИ</button>' +
+      '<p class="refresh-note" id="aiNote" aria-live="polite"></p>';
+
+    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+
+    aiUi = {
+      status: card.querySelector('#aiStatus'),
+      url:    card.querySelector('#aiUrl'),
+      key:    card.querySelector('#aiKey'),
+      model:  card.querySelector('#aiModel'),
+      prompt: card.querySelector('#aiPrompt'),
+      save:   card.querySelector('#aiSave'),
+      test:   card.querySelector('#aiTest'),
+      note:   card.querySelector('#aiNote')
+    };
+
+    aiUi.url.value = AI_URL_DEFAULT;
+    aiUi.model.value = AI_MODEL_DEFAULT;
+    aiUi.prompt.value = AI_PROMPT_DEFAULT;
+
+    aiUi.save.addEventListener('click', onAiSave);
+    aiUi.test.addEventListener('click', onAiTest);
+    updateAiStatus();
+    return aiUi;
+  }
+
+  /* Смена пароля и выход из админ-панели */
+  function buildPwdBlock() {
+    if (pwdUi || !btnClearAll || !adminPanel) return pwdUi;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'pwdCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Вход в админ-панель</div>' +
+          '<div class="tg-sub">Пароль проверяется на сервере</div>' +
+        '</div>' +
+      '</div>' +
+      '<label class="field-label" for="pwdOld">Текущий пароль</label>' +
+      '<input class="field input-single" type="password" id="pwdOld" placeholder="Текущий пароль" autocomplete="off" style="margin-bottom:12px">' +
+      '<label class="field-label" for="pwdNew">Новый пароль</label>' +
+      '<input class="field input-single" type="password" id="pwdNew" placeholder="Не короче 6 символов" autocomplete="off">' +
+      '<p class="field-hint">После смены пароля все сессии завершатся — войдите заново.</p>' +
+      '<button type="button" class="btn btn-primary btn-block btn-sm" id="pwdSave">Сменить пароль</button>' +
+      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="btnLogout">Выйти из админ-панели</button>' +
+      '<p class="refresh-note" id="pwdNote" aria-live="polite"></p>';
+
+    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+
+    pwdUi = {
+      old:  card.querySelector('#pwdOld'),
+      neu:  card.querySelector('#pwdNew'),
+      save: card.querySelector('#pwdSave'),
+      out:  card.querySelector('#btnLogout'),
+      note: card.querySelector('#pwdNote')
+    };
+
+    pwdUi.save.addEventListener('click', onPwdSave);
+    pwdUi.out.addEventListener('click', onLogout);
+    return pwdUi;
+  }
+
+  function paintPill(el, flag) {
+    if (!el) return;
+    if (flag === true) { el.textContent = 'Подключено'; el.classList.add('pill-ok'); }
+    else if (flag === false) { el.textContent = 'Не настроено'; el.classList.remove('pill-ok'); }
+    else { el.textContent = 'Проверяем…'; el.classList.remove('pill-ok'); }
+  }
+
+  function updateTelegramStatus() { if (tgUi) paintPill(tgUi.status, telegramConfigured); }
+  function updateAiStatus() { if (aiUi) paintPill(aiUi.status, aiConfigured); }
+
+  async function onTgSave() {
+    if (!tgUi) return;
+    const botToken = tgUi.token.value.trim();
+    const chatId = tgUi.chat.value.trim();
+
+    if (!botToken && !chatId) { setNote(tgUi.note, 'Введите токен бота и Chat ID.', 'err'); return; }
+
+    const label = tgUi.save.textContent;
+    tgUi.save.disabled = true;
+    tgUi.save.textContent = 'Сохраняем…';
+    setNote(tgUi.note, '');
+
+    const res = await adminApi('saveTelegramSettings', { botToken: botToken, chatId: chatId });
+
+    tgUi.save.disabled = false;
+    tgUi.save.textContent = label;
+
+    if (res && res.ok) {
+      updateTelegramStatus();
+      tgUi.token.value = '';
+      tgUi.chat.value = '';
+      setNote(tgUi.note, telegramConfigured ? 'Сохранено — уведомления включены.' : 'Сохранено. Укажите и токен, и Chat ID.', 'ok');
+    } else {
+      setNote(tgUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+  }
+
+  async function onTgTest() {
+    if (!tgUi) return;
+    const label = tgUi.test.textContent;
+    tgUi.test.disabled = true;
+    tgUi.test.textContent = 'Отправляем…';
+    setNote(tgUi.note, '');
+
+    const res = await adminApi('testTelegram');
+
+    tgUi.test.disabled = false;
+    tgUi.test.textContent = label;
+
+    if (res && res.ok) setNote(tgUi.note, 'Тест отправлен — проверьте Telegram.', 'ok');
+    else setNote(tgUi.note, 'Не отправлено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+  }
+
+  async function onAiSave() {
+    if (!aiUi) return;
+    const promptText = aiUi.prompt.value.trim();
+
+    const label = aiUi.save.textContent;
+    aiUi.save.disabled = true;
+    aiUi.save.textContent = 'Сохраняем…';
+    setNote(aiUi.note, '');
+
+    const res = await adminApi('saveAiSettings', {
+      aiUrl: aiUi.url.value.trim(),
+      aiKey: aiUi.key.value.trim(),
+      aiModel: aiUi.model.value.trim(),
+      aiSystemPrompt: promptText
+    });
+
+    aiUi.save.disabled = false;
+    aiUi.save.textContent = label;
+
+    if (res && res.ok) {
+      updateAiStatus();
+      aiUi.key.value = '';
+      if (!promptText) aiUi.prompt.value = AI_PROMPT_DEFAULT;
+      setNote(aiUi.note, aiConfigured ? 'Сохранено — ИИ подключён.' : 'Сохранено. Укажите API-ключ.', 'ok');
+    } else {
+      setNote(aiUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+  }
+
+  async function onAiTest() {
+    if (!aiUi) return;
+    const label = aiUi.test.textContent;
+    aiUi.test.disabled = true;
+    aiUi.test.textContent = 'Проверяем…';
+    setNote(aiUi.note, '');
+
+    const res = await adminApi('testAi', null, AI_TIMEOUT);
+
+    aiUi.test.disabled = false;
+    aiUi.test.textContent = label;
+
+    if (res && res.ok) setNote(aiUi.note, 'Ответ ИИ: ' + (res.reply || 'ок'), 'ok');
+    else setNote(aiUi.note, 'Ошибка: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+  }
+
+  async function onPwdSave() {
+    if (!pwdUi) return;
+    const oldPassword = pwdUi.old.value;
+    const newPassword = pwdUi.neu.value;
+
+    if (!oldPassword || !newPassword) {
+      setNote(pwdUi.note, 'Укажите текущий и новый пароль.', 'err');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setNote(pwdUi.note, 'Новый пароль — не короче 6 символов.', 'err');
+      return;
+    }
+
+    const label = pwdUi.save.textContent;
+    pwdUi.save.disabled = true;
+    pwdUi.save.textContent = 'Меняем…';
+    setNote(pwdUi.note, '');
+
+    const res = await adminApi('changePassword', { oldPassword: oldPassword, newPassword: newPassword });
+
+    pwdUi.save.disabled = false;
+    pwdUi.save.textContent = label;
+
+    if (res && res.ok) {
+      pwdUi.old.value = '';
+      pwdUi.neu.value = '';
+      setToken('');
+      showAdminLogin('Пароль изменён. Войдите с новым паролем.');
+    } else {
+      setNote(pwdUi.note, 'Не изменён: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+  }
+
+  async function onLogout() {
+    await apiPost({ action: 'adminLogout', session: getToken() });
+    setToken('');
+    showAdminLogin('');
+    adminError.classList.add('hidden');
+  }
+
+  /* =========================================================
+     17. ДОСТУП К АДМИН-ПАНЕЛИ: #admin И 5 НАЖАТИЙ ПО ЛОГОТИПУ
      ========================================================= */
   let tapCount = 0;
   let tapTimer = null;
@@ -1145,7 +1199,7 @@
   window.addEventListener('hashchange', handleHash);
 
   /* =========================================================
-     16. СОБЫТИЯ СЕТИ И ВКЛАДОК
+     18. СОБЫТИЯ СЕТИ И ВКЛАДОК
      ========================================================= */
   window.addEventListener('online', function () { if (DB_URL) syncOrders(); });
   window.addEventListener('offline', function () {
@@ -1155,20 +1209,19 @@
 
   window.addEventListener('storage', function (event) {
     if (event.key !== STORAGE_KEY) return;
-    orders = loadLocal();
+    orders = loadCache();
     refreshAll();
   });
 
   /* =========================================================
-     17. СТАРТ
+     19. СТАРТ
      ========================================================= */
   async function init() {
-    orders = loadLocal();
+    orders = loadCache();
     loadChat();
     updateBadge();
 
-    const savedId = localStorage.getItem(CURRENT_KEY);
-    const saved = savedId ? orders.find(function (o) { return o.id === savedId; }) : null;
+    const saved = currentOrder();
     if (saved) renderStatus(saved);
 
     if (location.hash === '#admin') openAdmin();
@@ -1177,8 +1230,8 @@
 
     if (DB_URL) {
       await syncOrders();
-      if (savedId) {
-        const cur = orders.find(function (o) { return o.id === savedId; });
+      if (localStorage.getItem(CURRENT_KEY)) {
+        const cur = currentOrder();
         if (cur) renderStatus(cur);
       }
       setInterval(function () { if (!document.hidden) syncOrders(); }, SYNC_EVERY);
