@@ -23,6 +23,9 @@
   const AI_TIMEOUT  = 60000;  // мс: ответ ИИ через Apps Script
   const SYNC_EVERY  = 30000;  // мс: как часто подтягиваем изменения
 
+  /* Пункт «Другое (ввести вручную)» в списке адресов */
+  const MANUAL_VALUE = '__manual';
+
   /* Значения по умолчанию для полей админки. Ключ API здесь не хранится. */
   const AI_URL_DEFAULT    = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
   const AI_MODEL_DEFAULT  = 'GigaChat/GigaChat-4-708B-A41';
@@ -324,6 +327,8 @@
   const btnBack        = $('btnBack');
   const btnCancel      = $('btnCancel');
   const orderForm      = $('orderForm');
+  const addressSelect  = $('addressSelect');
+  const manualWrap     = $('manualWrap');
   const addressInput   = $('address');
   const btnSubmit      = $('btnSubmit');
   const btnStatusBack  = $('btnStatusBack');
@@ -403,31 +408,71 @@
   }
 
   /* =========================================================
-     12. ЭКРАН 2 — ФОРМА ЗАЯВКИ
+     12. ЭКРАН 2 — ФОРМА ЗАЯВКИ (выбор адреса из списка)
      ========================================================= */
-  function openForm() {
-    addressInput.value = '';
-    btnSubmit.disabled = true;
-    showScreen('form');
-    setTimeout(function () { addressInput.focus(); }, 220);
+
+  /* Выбранный адрес: пункт списка целиком или ручной ввод для «Другое» */
+  function currentAddress() {
+    if (addressSelect && addressSelect.value === MANUAL_VALUE) {
+      return addressInput ? addressInput.value.trim() : '';
+    }
+    if (addressSelect && addressSelect.value) {
+      return String(addressSelect.value).trim();
+    }
+    return addressInput ? addressInput.value.trim() : '';
   }
 
-  addressInput.addEventListener('input', function () {
-    btnSubmit.disabled = addressInput.value.trim().length < 5;
-  });
+  /* Кнопка «Отправить заявку» активна только после выбора адреса */
+  function updateSubmitState() {
+    btnSubmit.disabled = currentAddress().length < 5;
+  }
+
+  function resetAddressForm() {
+    if (addressSelect) {
+      addressSelect.value = '';
+      addressSelect.classList.add('is-placeholder');
+    }
+    if (addressInput) addressInput.value = '';
+    if (manualWrap) manualWrap.classList.add('hidden');
+    btnSubmit.disabled = true;
+  }
+
+  if (addressSelect) {
+    addressSelect.addEventListener('change', function () {
+      const manual = addressSelect.value === MANUAL_VALUE;
+      addressSelect.classList.toggle('is-placeholder', !addressSelect.value);
+
+      if (manualWrap) manualWrap.classList.toggle('hidden', !manual);
+
+      if (manual) {
+        setTimeout(function () { if (addressInput) addressInput.focus(); }, 120);
+      } else if (addressInput) {
+        addressInput.value = '';
+      }
+
+      updateSubmitState();
+    });
+  }
+
+  if (addressInput) addressInput.addEventListener('input', updateSubmitState);
+
+  function openForm() {
+    resetAddressForm();
+    showScreen('form');
+    setTimeout(function () { if (addressSelect) addressSelect.focus(); }, 220);
+  }
 
   btnStart.addEventListener('click', openForm);
 
   btnBack.addEventListener('click', function () { showScreen('home'); });
   btnCancel.addEventListener('click', function () {
-    addressInput.value = '';
-    btnSubmit.disabled = true;
+    resetAddressForm();
     showScreen('home');
   });
 
   orderForm.addEventListener('submit', async function (event) {
     event.preventDefault();
-    const address = addressInput.value.trim();
+    const address = currentAddress();
     if (address.length < 5 || btnSubmit.disabled) return;
 
     const label = btnSubmit.textContent;
@@ -458,7 +503,7 @@
     sendTelegramNotification('🆕 Новая заявка: ' + order.address);
 
     btnSubmit.textContent = label;
-    btnSubmit.disabled = addressInput.value.trim().length < 5;
+    updateSubmitState();
 
     /* 2) Отправляем на сервер (номер присвоит Apps Script) */
     if (DB_URL) {
