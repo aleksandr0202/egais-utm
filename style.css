@@ -202,6 +202,46 @@ button { font: inherit; }
 .field-hint { margin: 8px 0 16px; font-size: 12.5px; color: var(--muted); }
 .error { color: var(--red); font-size: 13px; margin: 8px 0 0; }
 
+/* ---------- Выпадающий список адреса ---------- */
+.select-wrap { position: relative; }
+
+.select-field {
+  height: 54px;
+  min-height: 54px;
+  padding: 10px 46px 10px 14px;
+  resize: none;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: none;
+}
+.select-field:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(30, 136, 229, .15); }
+.select-field.is-placeholder { color: #9aa9b8; }
+.select-field option { color: var(--text); background: #fff; }
+.select-field option[value=""] { color: #9aa9b8; }
+
+.select-arrow {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: #eef4fb;
+  pointer-events: none;
+}
+
+.manual-wrap { margin-top: 0; }
+.manual-wrap .field { min-height: 84px; }
+
 /* ---------- Статус ---------- */
 .status-banner {
   display: flex;
@@ -529,5 +569,5 @@ button { font: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .screen.is-active, .modal-backdrop, .modal-card, .bubble, .badge.pulse { animation: none; }
-  .btn, .logo, .back-btn, .field, .chip, .modal-x { transition: none; }
+  .btn, .logo, .back-btn, .field, .chip, .modal-x, .select-field { transition: none; }
 }
