@@ -98,9 +98,30 @@
     </div>
 
     <form class="card" id="orderForm" novalidate>
-      <label class="field-label" for="address">Адрес организации</label>
-      <textarea class="field" id="address" name="address" rows="3" maxlength="300" placeholder="Например: г. Москва, ул. Ленина, д. 1" autocomplete="street-address"></textarea>
-      <p class="field-hint">Укажите адрес организации, по которому необходимо принять накладные.</p>
+      <label class="field-label" for="addressSelect">Адрес организации</label>
+
+      <div class="select-wrap">
+        <select class="field select-field is-placeholder" id="addressSelect" name="addressSelect" aria-describedby="addressHint">
+          <option value="" selected>Выберите адрес организации</option>
+          <option value="Душнов (Марьинский парк)">Душнов (Марьинский парк)</option>
+          <option value="Жиров (Генерала белова)">Жиров (Генерала белова)</option>
+          <option value="Душнов (Верхние Поля)">Душнов (Верхние Поля)</option>
+          <option value="Душнов (Гурьянова)">Душнов (Гурьянова)</option>
+          <option value="Душнов (Пруды)">Душнов (Пруды)</option>
+          <option value="Вабищевич (Ликова18а)">Вабищевич (Ликова18а)</option>
+          <option value="Даурова">Даурова</option>
+          <option value="__manual">Другое (ввести вручную)</option>
+        </select>
+        <span class="select-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </span>
+      </div>
+
+      <div class="manual-wrap hidden" id="manualWrap">
+        <textarea class="field" id="address" name="address" rows="3" maxlength="300" placeholder="Например: г. Москва, ул. Ленина, д. 1" autocomplete="street-address"></textarea>
+      </div>
+
+      <p class="field-hint" id="addressHint">Выберите адрес из списка — он уйдёт в заявку полностью.</p>
       <button type="submit" class="btn btn-primary btn-block" id="btnSubmit" disabled>Отправить заявку</button>
       <button type="button" class="btn btn-ghost btn-block" id="btnCancel">Отмена</button>
     </form>
