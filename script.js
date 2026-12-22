@@ -1,4 +1,4 @@
-/* ЕГАИС УТМ — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App, офлайн-копия в localStorage.
+/* ЕГАИС Cloud — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App, офлайн-копия в localStorage.
    Пароль админ-панели проверяется ТОЛЬКО на сервере (Apps Script), здесь он не хранится и не сравнивается. */
 (function () {
   'use strict';
@@ -27,6 +27,7 @@
 
   /* Пункт «Другое (ввести вручную)» в списке адресов */
   const MANUAL_VALUE = '__manual';
+  const ADDR_PLACEHOLDER = 'Выберите адрес организации';
 
   /* Значения по умолчанию для полей админки. Ключ API здесь не хранится. */
   const AI_URL_DEFAULT    = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
@@ -435,9 +436,15 @@
   const btnBack        = $('btnBack');
   const btnCancel      = $('btnCancel');
   const orderForm      = $('orderForm');
-  const addressSelect  = $('addressSelect');
+
+  /* Кастомный выпадающий список адреса */
+  const addrDd         = $('addrDd');
+  const addrField      = $('addrField');
+  const addrValue      = $('addrValue');
+  const addrList       = $('addrList');
   const manualWrap     = $('manualWrap');
   const addressInput   = $('address');
+
   const btnSubmit      = $('btnSubmit');
   const btnStatusBack  = $('btnStatusBack');
   const btnRefresh     = $('btnRefresh');
@@ -518,63 +525,136 @@
   }
 
   /* =========================================================
-     12. ЭКРАН 2 — ФОРМА ЗАЯВКИ (выбор адреса из списка)
+     12. ЭКРАН 2 — ФОРМА ЗАЯВКИ (кастомный список адресов)
+     ---------------------------------------------------------
+     Вместо системного <select> (на Android он открывается серым
+     меню с радиокнопками) — свой список: белый фон, мелкий тёмный
+     текст. Закрывается по выбору пункта, клику вне и по Esc.
      ========================================================= */
+  let selectedAddress = '';   // выбранный пункт списка ('' — ничего не выбрано)
+  let ddOpen = false;
 
   /* Выбранный адрес: пункт списка целиком или ручной ввод для «Другое» */
   function currentAddress() {
-    if (addressSelect && addressSelect.value === MANUAL_VALUE) {
+    if (selectedAddress === MANUAL_VALUE) {
       return addressInput ? addressInput.value.trim() : '';
     }
-    if (addressSelect && addressSelect.value) {
-      return String(addressSelect.value).trim();
-    }
-    return addressInput ? addressInput.value.trim() : '';
+    if (selectedAddress) return selectedAddress;
+    return '';
   }
 
-  /* Кнопка «Отправить заявку» активна только после выбора адреса */
+  /* Кнопка «Отправить заявку» активна только после выбора адреса
+     (или при выборе «Другое» и вводе не короче 5 символов) */
   function updateSubmitState() {
     btnSubmit.disabled = currentAddress().length < 5;
   }
 
+  function updateDdView() {
+    if (!addrField || !addrValue) return;
+    const isManual = selectedAddress === MANUAL_VALUE;
+    const isSelected = !!selectedAddress;
+
+    addrField.classList.toggle('is-placeholder', !isSelected);
+    addrValue.textContent = isSelected
+      ? (isManual ? 'Другое (ввести вручную)' : selectedAddress)
+      : ADDR_PLACEHOLDER;
+
+    if (addrList) {
+      Array.prototype.forEach.call(addrList.querySelectorAll('.dd-item'), function (li) {
+        const on = li.getAttribute('data-value') === selectedAddress;
+        li.classList.toggle('is-selected', on);
+        li.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+  }
+
+  function openDd() {
+    if (!addrList || ddOpen) return;
+    ddOpen = true;
+    addrList.classList.remove('hidden');
+    if (addrField) {
+      addrField.classList.add('is-open');
+      addrField.setAttribute('aria-expanded', 'true');
+    }
+    const sel = addrList.querySelector('.is-selected');
+    if (sel && sel.scrollIntoView) {
+      try { sel.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+  }
+
+  function closeDd() {
+    if (!ddOpen) return;
+    ddOpen = false;
+    if (addrList) addrList.classList.add('hidden');
+    if (addrField) {
+      addrField.classList.remove('is-open');
+      addrField.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function selectAddress(value) {
+    selectedAddress = value || '';
+
+    if (selectedAddress === MANUAL_VALUE) {
+      if (manualWrap) manualWrap.classList.remove('hidden');
+      setTimeout(function () { if (addressInput) addressInput.focus(); }, 60);
+    } else {
+      if (manualWrap) manualWrap.classList.add('hidden');
+      if (addressInput) addressInput.value = '';
+    }
+
+    updateDdView();
+    updateSubmitState();
+    closeDd();
+  }
+
   function resetAddressForm() {
-    if (addressSelect) {
-      addressSelect.value = '';
-      addressSelect.classList.add('is-placeholder');
+    selectedAddress = '';
+    ddOpen = false;
+    if (addrList) addrList.classList.add('hidden');
+    if (addrField) {
+      addrField.classList.remove('is-open');
+      addrField.setAttribute('aria-expanded', 'false');
     }
     if (addressInput) addressInput.value = '';
     if (manualWrap) manualWrap.classList.add('hidden');
+    updateDdView();
     btnSubmit.disabled = true;
   }
 
-  if (addressSelect) {
-    addressSelect.addEventListener('change', function () {
-      const manual = addressSelect.value === MANUAL_VALUE;
-      addressSelect.classList.toggle('is-placeholder', !addressSelect.value);
-
-      if (manualWrap) manualWrap.classList.toggle('hidden', !manual);
-
-      if (manual) {
-        setTimeout(function () { if (addressInput) addressInput.focus(); }, 120);
-      } else if (addressInput) {
-        addressInput.value = '';
-      }
-
-      updateSubmitState();
+  if (addrField) {
+    addrField.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (ddOpen) closeDd(); else openDd();
     });
   }
+
+  if (addrList) {
+    addrList.addEventListener('click', function (e) {
+      const li = e.target.closest('.dd-item');
+      if (!li) return;
+      e.stopPropagation();
+      selectAddress(li.getAttribute('data-value') || '');
+    });
+  }
+
+  /* Клик вне списка — закрыть */
+  document.addEventListener('click', function (e) {
+    if (!ddOpen) return;
+    if (addrDd && !addrDd.contains(e.target)) closeDd();
+  });
 
   if (addressInput) addressInput.addEventListener('input', updateSubmitState);
 
   function openForm() {
     resetAddressForm();
     showScreen('form');
-    setTimeout(function () { if (addressSelect) addressSelect.focus(); }, 220);
+    setTimeout(function () { if (addrField) addrField.focus(); }, 220);
   }
 
   btnStart.addEventListener('click', openForm);
 
-  btnBack.addEventListener('click', function () { showScreen('home'); });
+  btnBack.addEventListener('click', function () { closeDd(); showScreen('home'); });
   btnCancel.addEventListener('click', function () {
     resetAddressForm();
     showScreen('home');
@@ -729,13 +809,19 @@
     if (el) closeModal(el.getAttribute('data-close'));
   });
 
-  /* Закрытие по Esc */
+  /* Закрытие по Esc: сначала список адресов, потом модальные окна */
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') {
-      closeModal('aiModal');
-      closeModal('supportModal');
-      closeModal('howModal');
+    if (e.key !== 'Escape') return;
+
+    if (ddOpen) {
+      closeDd();
+      if (addrField) addrField.focus();
+      return;
     }
+
+    closeModal('aiModal');
+    closeModal('supportModal');
+    closeModal('howModal');
   });
 
   /* --- чат ИИ-консультанта --- */
@@ -1420,13 +1506,11 @@
         if (cur) renderStatus(cur);
       }
       updateLiveCards();
-      setInterval(function () { if (!document.hidden) syncOrders(); }, SYNC_INTERVAL);
+      setInterval(function () { if (!document.hidden) syncOrders(); }, SYNC_EVERY);
     } else {
       setSyncBar('local');
     }
   }
-
-  const SYNC_INTERVAL = SYNC_EVERY;
 
   init();
 })();
