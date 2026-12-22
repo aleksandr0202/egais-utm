@@ -117,23 +117,26 @@
     </div>
 
     <form class="card" id="orderForm" novalidate>
-      <label class="field-label" for="addressSelect">Адрес организации</label>
+      <label class="field-label" id="addrLabel">Адрес организации</label>
 
-      <div class="select-wrap">
-        <select class="field select-field is-placeholder" id="addressSelect" name="addressSelect" aria-describedby="addressHint">
-          <option value="" selected>Выберите адрес организации</option>
-          <option value="Душнов (Марьинский парк)">Душнов (Марьинский парк)</option>
-          <option value="Жиров (Генерала белова)">Жиров (Генерала белова)</option>
-          <option value="Душнов (Верхние Поля)">Душнов (Верхние Поля)</option>
-          <option value="Душнов (Гурьянова)">Душнов (Гурьянова)</option>
-          <option value="Душнов (Пруды)">Душнов (Пруды)</option>
-          <option value="Вабищевич (Ликова18а)">Вабищевич (Ликова18а)</option>
-          <option value="Даурова">Даурова</option>
-          <option value="__manual">Другое (ввести вручную)</option>
-        </select>
-        <span class="select-arrow" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-        </span>
+      <!-- Кастомный выпадающий список: свой белый список вместо системного select -->
+      <div class="dd" id="addrDd">
+        <button type="button" class="dd-field is-placeholder" id="addrField" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="addrLabel">
+          <span class="dd-value" id="addrValue">Выберите адрес организации</span>
+          <span class="dd-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </span>
+        </button>
+        <ul class="dd-list hidden" id="addrList" role="listbox" aria-labelledby="addrLabel">
+          <li class="dd-item" role="option" aria-selected="false" data-value="Душнов (Марьинский парк)">Душнов (Марьинский парк)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Жиров (Генерала белова)">Жиров (Генерала белова)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Душнов (Верхние Поля)">Душнов (Верхние Поля)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Душнов (Гурьянова)">Душнов (Гурьянова)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Душнов (Пруды)">Душнов (Пруды)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Вабищевич (Ликова18а)">Вабищевич (Ликова18а)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Даурова">Даурова</li>
+          <li class="dd-item dd-item-manual" role="option" aria-selected="false" data-value="__manual">Другое (ввести вручную)</li>
+        </ul>
       </div>
 
       <div class="manual-wrap hidden" id="manualWrap">
