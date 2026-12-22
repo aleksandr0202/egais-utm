@@ -427,6 +427,7 @@
 
   const logoBtn        = $('logoBtn');
   const badge          = $('adminBadge');
+  const btnHowItWorks  = $('btnHowItWorks');
   const btnStart       = $('btnStart');
   const btnSupport     = $('btnSupport');
   const btnSupportBack = $('btnSupportBack');
@@ -472,6 +473,7 @@
     });
     currentScreen = name;
     window.scrollTo(0, 0);
+    updateLiveCards();
   }
 
   /* =========================================================
@@ -694,13 +696,15 @@
   btnNewOrder.addEventListener('click', openForm);
 
   /* =========================================================
-     14. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА И ИИ-КОНСУЛЬТАНТ
+     14. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА, «КАК ЭТО РАБОТАЕТ», ИИ
      ========================================================= */
   function openModal(id) {
     const m = $(id);
     if (!m) return;
     m.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+    const box = m.querySelector('.modal-card');
+    if (box) box.scrollTop = 0;
     if (id === 'aiModal') {
       renderChat();
       setTimeout(function () { const inp = $('aiInput'); if (inp) inp.focus(); }, 200);
@@ -717,14 +721,21 @@
   if (btnSupport) btnSupport.addEventListener('click', function () { openModal('supportModal'); });
   if (btnSupportBack) btnSupportBack.addEventListener('click', function () { showScreen('home'); });
   if (btnAiChat) btnAiChat.addEventListener('click', function () { openModal('aiModal'); });
+  if (btnHowItWorks) btnHowItWorks.addEventListener('click', function () { openModal('howModal'); });
 
+  /* Закрытие по клику на фон и по кнопкам с data-close */
   document.addEventListener('click', function (e) {
     const el = e.target.closest('[data-close]');
     if (el) closeModal(el.getAttribute('data-close'));
   });
 
+  /* Закрытие по Esc */
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { closeModal('aiModal'); closeModal('supportModal'); }
+    if (e.key === 'Escape') {
+      closeModal('aiModal');
+      closeModal('supportModal');
+      closeModal('howModal');
+    }
   });
 
   /* --- чат ИИ-консультанта --- */
@@ -879,7 +890,7 @@
     adminLogin.classList.remove('hidden');
     adminPanel.classList.add('hidden');
     adminError.textContent = message || 'Неверный пароль. Попробуйте ещё раз.';
-    adminError.classList.add('hidden');   // показываем только при ошибке входа
+    adminError.classList.add('hidden');
     if (message) {
       adminError.textContent = message;
       adminError.classList.remove('hidden');
@@ -1409,11 +1420,13 @@
         if (cur) renderStatus(cur);
       }
       updateLiveCards();
-      setInterval(function () { if (!document.hidden) syncOrders(); }, SYNC_EVERY);
+      setInterval(function () { if (!document.hidden) syncOrders(); }, SYNC_INTERVAL);
     } else {
       setSyncBar('local');
     }
   }
+
+  const SYNC_INTERVAL = SYNC_EVERY;
 
   init();
 })();
