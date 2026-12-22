@@ -530,6 +530,11 @@
      Вместо системного <select> (на Android он открывается серым
      меню с радиокнопками) — свой список: белый фон, мелкий тёмный
      текст. Закрывается по выбору пункта, клику вне и по Esc.
+
+     Касания: в Telegram WebView (Android) click по пунктам списка
+     часто не доходит, поэтому тап обрабатывается по pointerdown /
+     pointerup и touchstart / touchend, а click остаётся запасным
+     путём для мыши и клавиатуры.
      ========================================================= */
   let selectedAddress = '';   // выбранный пункт списка ('' — ничего не выбрано)
   let ddOpen = false;
@@ -571,6 +576,7 @@
   function openDd() {
     if (!addrList || ddOpen) return;
     ddOpen = true;
+    if (addrDd) addrDd.classList.add('is-open');
     addrList.classList.remove('hidden');
     if (addrField) {
       addrField.classList.add('is-open');
@@ -585,6 +591,7 @@
   function closeDd() {
     if (!ddOpen) return;
     ddOpen = false;
+    if (addrDd) addrDd.classList.remove('is-open');
     if (addrList) addrList.classList.add('hidden');
     if (addrField) {
       addrField.classList.remove('is-open');
@@ -611,6 +618,7 @@
   function resetAddressForm() {
     selectedAddress = '';
     ddOpen = false;
+    if (addrDd) addrDd.classList.remove('is-open');
     if (addrList) addrList.classList.add('hidden');
     if (addrField) {
       addrField.classList.remove('is-open');
@@ -622,27 +630,106 @@
     btnSubmit.disabled = true;
   }
 
+  /* ---------- Тап по касанию с защитой от двойного срабатывания ---------- */
+  const TAP_DELAY = 350;   // мс: страховка, если WebView не прислал pointerup
+  const TAP_MOVE  = 10;    // px: сдвиг пальца — это скролл, а не тап
+
+  function bindTap(el, handler) {
+    if (!el || el.dataset.tapBound) return;
+    el.dataset.tapBound = '1';
+
+    let startX = 0, startY = 0, moved = false, fired = false, timer = null, lastTapAt = 0;
+
+    function fire(ev) {
+      if (fired) return;
+      fired = true;
+      clearTimeout(timer);
+      lastTapAt = Date.now();
+      handler(ev);
+      setTimeout(function () { fired = false; }, 0);
+    }
+
+    el.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      if (fired) return;
+      startX = e.clientX; startY = e.clientY; moved = false;
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (!moved) fire(e); }, TAP_DELAY);
+    }, { passive: true });
+
+    el.addEventListener('pointermove', function (e) {
+      if (Math.abs(e.clientX - startX) > TAP_MOVE || Math.abs(e.clientY - startY) > TAP_MOVE) {
+        moved = true;
+        clearTimeout(timer);
+      }
+    }, { passive: true });
+
+    el.addEventListener('pointerup', function (e) {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      clearTimeout(timer);
+      if (!moved) fire(e);
+    }, { passive: true });
+
+    el.addEventListener('pointercancel', function () { clearTimeout(timer); });
+
+    /* Fallback для WebView без Pointer Events */
+    el.addEventListener('touchstart', function (e) {
+      if (window.PointerEvent) return;
+      if (fired) return;
+      const t = (e.touches && e.touches[0]) || null;
+      startX = t ? t.clientX : 0; startY = t ? t.clientY : 0; moved = false;
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (!moved) fire(e); }, TAP_DELAY);
+    }, { passive: true });
+
+    el.addEventListener('touchmove', function (e) {
+      if (window.PointerEvent) return;
+      const t = (e.touches && e.touches[0]) || null;
+      if (t && (Math.abs(t.clientX - startX) > TAP_MOVE || Math.abs(t.clientY - startY) > TAP_MOVE)) {
+        moved = true;
+        clearTimeout(timer);
+      }
+    }, { passive: true });
+
+    el.addEventListener('touchend', function (e) {
+      if (window.PointerEvent) return;
+      clearTimeout(timer);
+      if (!moved) fire(e);
+    }, { passive: true });
+
+    /* Последний запасной путь: мышь, клавиатура, обычный браузер */
+    el.addEventListener('click', function (e) {
+      if (Date.now() - lastTapAt < 600) return;   // уже обработано касанием
+      handler(e);
+    });
+  }
+
   if (addrField) {
-    addrField.addEventListener('click', function (e) {
-      e.stopPropagation();
+    bindTap(addrField, function (e) {
+      if (e) { e.stopPropagation(); if (e.preventDefault) e.preventDefault(); }
       if (ddOpen) closeDd(); else openDd();
     });
   }
 
   if (addrList) {
-    addrList.addEventListener('click', function (e) {
-      const li = e.target.closest('.dd-item');
-      if (!li) return;
-      e.stopPropagation();
-      selectAddress(li.getAttribute('data-value') || '');
+    Array.prototype.forEach.call(addrList.querySelectorAll('.dd-item'), function (li) {
+      bindTap(li, function (e) {
+        if (e) { e.stopPropagation(); if (e.preventDefault) e.preventDefault(); }
+        selectAddress(li.getAttribute('data-value') || '');
+      });
     });
   }
 
-  /* Клик вне списка — закрыть */
+  /* Клик или касание вне списка — закрыть */
   document.addEventListener('click', function (e) {
     if (!ddOpen) return;
     if (addrDd && !addrDd.contains(e.target)) closeDd();
   });
+
+  document.addEventListener('pointerdown', function (e) {
+    if (!ddOpen) return;
+    if (addrDd && !addrDd.contains(e.target)) closeDd();
+  }, { passive: true });
 
   if (addressInput) addressInput.addEventListener('input', updateSubmitState);
 
