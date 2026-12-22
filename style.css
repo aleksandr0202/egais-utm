@@ -283,44 +283,92 @@ button { font: inherit; }
 .field-hint { margin: 8px 0 16px; font-size: 12.5px; color: var(--muted); }
 .error { color: var(--red); font-size: 13px; margin: 8px 0 0; }
 
-/* ---------- Выпадающий список адреса ---------- */
-.select-wrap { position: relative; }
+/* ---------- Кастомный выпадающий список адреса ----------
+   Системный select на Android открывается серым меню с радиокнопками,
+   поэтому список собран на своих элементах: белый фон, мелкий тёмный текст. */
+.dd { position: relative; }
 
-.select-field {
+.dd-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
   height: 54px;
   min-height: 54px;
-  padding: 10px 46px 10px 14px;
-  resize: none;
-  cursor: pointer;
-  font-size: 15px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
   line-height: 1.3;
-  text-overflow: ellipsis;
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background-image: none;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
-.select-field:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(30, 136, 229, .15); }
-.select-field.is-placeholder { color: #9aa9b8; }
-.select-field option { color: var(--text); background: #fff; }
-.select-field option[value=""] { color: #9aa9b8; }
+.dd-field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30, 136, 229, .15); }
+.dd-field.is-open { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30, 136, 229, .15); }
+.dd-field.is-placeholder .dd-value { color: #9aa9b8; }
 
-.select-arrow {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+.dd-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd-arrow {
+  flex: none;
   display: grid;
   place-items: center;
-  color: var(--primary);
-  background: #eef4fb;
-  pointer-events: none;
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+  transition: transform .18s ease;
 }
+.dd-field.is-open .dd-arrow { transform: rotate(180deg); }
 
-.manual-wrap { margin-top: 0; }
+/* Раскрытый список: строго белый фон, тёмный текст, без системного вида */
+.dd-list {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 264px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(16, 42, 76, .18);
+}
+.dd-item {
+  padding: 9px 14px;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #1a1a1a;
+  background: #ffffff;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid #f1f5f9;
+}
+.dd-item:last-child { border-bottom: 0; }
+.dd-item:hover, .dd-item:focus { background: #eef4fb; outline: none; }
+.dd-item.is-selected { background: #e8f1fb; font-weight: 600; color: var(--primary); }
+.dd-item-manual { color: var(--primary); font-weight: 600; }
+
+.manual-wrap { margin-top: 12px; }
 .manual-wrap .field { min-height: 84px; }
 
 /* ---------- Статус ---------- */
@@ -507,7 +555,7 @@ button { font: inherit; }
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 16px 12px;
+  padding: 14px 16px 11px;
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -525,12 +573,12 @@ button { font: inherit; }
 .modal-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .modal-x {
   flex: none;
-  width: 36px; height: 36px;
+  width: 34px; height: 34px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: #fff;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 1;
   cursor: pointer;
   transition: transform .12s ease, background .18s ease;
@@ -544,49 +592,56 @@ button { font: inherit; }
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: 14px 16px;
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
-/* ---------- Модальное окно «Как это работает» ---------- */
-.how-body { font-size: 14px; line-height: 1.55; color: #22303e; }
-.how-body p { margin: 0 0 12px; }
+/* ---------- Модальное окно «Как это работает» ----------
+   Шрифты мельче, чем в остальных окнах: текста много, важно читать компактно. */
+#howModalTitle { font-size: 17.5px; }
+
+.how-body { font-size: 13.3px; line-height: 1.45; color: #22303e; }
+.how-body p { margin: 0 0 10px; }
 .how-body p:last-of-type { margin-bottom: 0; }
+
 .how-lead {
   background: #eef4fb;
   border: 1px solid #d7e7f8;
   border-radius: 10px;
-  padding: 12px 14px;
-  margin: 0 0 14px !important;
-  font-size: 13.5px;
+  padding: 10px 12px;
+  margin: 0 0 11px !important;
+  font-size: 13px;
+  line-height: 1.4;
   color: #2b3d51;
 }
+
 .how-sub {
-  margin: 16px 0 8px !important;
-  font-size: 14px;
+  margin: 13px 0 6px !important;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--primary);
 }
-.how-body ul { margin: 0 0 12px; padding: 0; list-style: none; }
+
+.how-body ul { margin: 0 0 10px; padding: 0; list-style: none; }
 .how-body li {
   position: relative;
-  padding-left: 18px;
-  margin-bottom: 7px;
-  font-size: 13.8px;
-  line-height: 1.5;
+  padding-left: 16px;
+  margin-bottom: 5px;
+  font-size: 13.2px;
+  line-height: 1.42;
 }
 .how-body li:last-child { margin-bottom: 0; }
 .how-body li::before {
   content: "";
   position: absolute;
-  left: 4px;
-  top: 7px;
-  width: 6px;
-  height: 6px;
+  left: 3px;
+  top: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--accent);
 }
-.how-body .btn { margin-top: 18px; }
+.how-body .btn { margin-top: 14px; }
 
 /* ---------- ЕГАИС-Гид: чат ---------- */
 .modal-chat {
@@ -714,7 +769,7 @@ button { font: inherit; }
 .order-done { font-size: 13px; font-weight: 600; color: var(--green); }
 .empty-state { text-align: center; color: var(--muted); font-size: 14px; padding: 22px 16px; margin-bottom: 10px; }
 
-/* Блоки настроек в админке (Telegram, ИИ) */
+/* Блоки настроек в админке (Telegram, ИИ, пароль) */
 .tg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .tg-title { font-size: 15px; font-weight: 700; color: var(--primary); }
 .tg-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
@@ -734,5 +789,5 @@ button { font: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .screen.is-active, .modal-backdrop, .modal-card, .bubble, .badge.pulse { animation: none; }
-  .btn, .logo, .back-btn, .field, .chip, .modal-x, .select-field, .feature-dot, .feature-progress-fill, .header-link { transition: none; }
+  .btn, .logo, .back-btn, .field, .chip, .modal-x, .dd-field, .dd-arrow, .feature-dot, .feature-progress-fill, .header-link { transition: none; }
 }
