@@ -39,7 +39,10 @@ body.modal-open { overflow: hidden; }
 button { font: inherit; }
 .hidden { display: none !important; }
 
-/* ---------- Шапка ---------- */
+/* ---------- Шапка ----------
+   Одна строка без переносов: логотип и название слева, «Как это работает»
+   справа. Бейджа с числом заявок здесь нет — статус показывает карточка
+   «Контроль статуса» на главной. */
 .app-header {
   position: sticky;
   top: 0;
@@ -52,6 +55,7 @@ button { font: inherit; }
   max-width: 720px;
   margin: 0 auto;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
@@ -73,12 +77,26 @@ button { font: inherit; }
   transition: transform .12s ease, background .2s ease;
 }
 .logo:active { transform: scale(.95); background: rgba(255, 255, 255, .22); }
-.header-titles { flex: 1; min-width: 0; }
-.header-title { font-size: 17px; font-weight: 700; letter-spacing: .2px; line-height: 1.2; }
-.header-subtitle { font-size: 12.5px; opacity: .82; letter-spacing: .2px; }
+.header-titles { flex: 1 1 auto; min-width: 0; }
+.header-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.header-subtitle {
+  font-size: 12.5px;
+  opacity: .82;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-/* Ссылка «Как это работает» в правом верхнем углу шапки.
-   Бейджа с числом заявок здесь нет: статус показывает карточка «Контроль статуса». */
+/* Ссылка «Как это работает» в правом верхнем углу шапки */
 .header-link {
   flex: none;
   margin-left: auto;
@@ -105,10 +123,19 @@ button { font: inherit; }
   outline-offset: 3px;
   border-radius: 6px;
 }
+
+/* Узкие экраны (360–370px): уменьшаем шрифты, ссылка остаётся в той же строке */
 @media (max-width: 370px) {
   .header-inner { gap: 9px; padding-left: 12px; padding-right: 12px; }
-  .header-link { font-size: 10.5px; top: 5px; }
+  .header-link { font-size: 10.5px; top: 4px; }
   .header-title { font-size: 16px; }
+  .header-subtitle { font-size: 11.5px; }
+}
+@media (max-width: 330px) {
+  .header-inner { gap: 7px; padding-left: 10px; padding-right: 10px; }
+  .header-link { font-size: 10px; }
+  .header-title { font-size: 15px; }
+  .logo { width: 38px; height: 38px; }
 }
 
 /* ---------- Каркас ---------- */
