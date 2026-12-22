@@ -17,11 +17,13 @@
   const CURRENT_KEY   = 'egais_current_order'; // clientId текущей заявки
   const ADMIN_SESSION = 'egais_admin_session'; // токен сессии админ-панели (только sessionStorage)
   const AI_CHAT_KEY   = 'egais_ai_chat';       // история чата ИИ-консультанта
+  const CLEAR_KEY     = 'egais_last_clear_at'; // когда последний раз чистили историю заявок
   const AI_CHAT_MAX   = 20;
 
   const NET_TIMEOUT = 12000;  // мс: ответ Apps Script
   const AI_TIMEOUT  = 60000;  // мс: ответ ИИ через Apps Script
   const SYNC_EVERY  = 30000;  // мс: как часто подтягиваем изменения
+  const CARDS_EVERY = 30000;  // мс: как часто обновляем живые карточки на главной
 
   /* Пункт «Другое (ввести вручную)» в списке адресов */
   const MANUAL_VALUE = '__manual';
@@ -305,6 +307,111 @@
     el.style.color = kind === 'ok' ? '#1a8f45' : (kind === 'err' ? '#c62828' : '');
   }
 
+  /* ---------- Относительное время и склонения ---------- */
+  function relTime(iso) {
+    const d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return '';
+    const diff = Date.now() - d.getTime();
+    if (diff < 0) return 'только что';
+    const min = Math.floor(diff / 60000);
+    if (min < 1) return 'только что';
+    if (min < 60) return min + ' мин назад';
+    const hours = Math.floor(min / 60);
+    if (hours < 24) return hours + ' ч назад';
+    const days = Math.floor(hours / 24);
+    if (days === 1) return 'вчера';
+    if (days < 30) return days + ' дн назад';
+    const months = Math.floor(days / 30);
+    if (months < 12) return months + ' мес назад';
+    return Math.floor(months / 12) + ' г назад';
+  }
+
+  function pluralOrders(n) {
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return n + ' заявка';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return n + ' заявки';
+    return n + ' заявок';
+  }
+
+  /* ---------- Живые карточки на главной ---------- */
+  function setFeature(prefix, text, state, progress) {
+    const box = $('live' + prefix);
+    const bar = $('bar' + prefix);
+
+    if (box) {
+      const dot = box.querySelector('.feature-dot');
+      const txt = box.querySelector('.feature-status-text');
+      if (txt) txt.textContent = text;
+      if (dot) dot.className = 'feature-dot' + (state ? ' is-' + state : ' is-idle');
+      box.classList.toggle('is-ok', state === 'ok');
+      box.classList.toggle('is-wait', state === 'wait');
+    }
+
+    if (bar) {
+      const p = Math.max(0, Math.min(100, typeof progress === 'number' ? progress : 0));
+      bar.style.width = p + '%';
+      bar.classList.toggle('is-ok', state === 'ok');
+      bar.classList.toggle('is-wait', state === 'wait');
+    }
+  }
+
+  function updateLiveCards() {
+    /* 1) Заявка онлайн — время последней отправки с этого устройства */
+    let last = currentOrder();
+    if (!last) {
+      const sorted = orders.slice().sort(function (a, b) {
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
+      last = sorted[0] || null;
+    }
+
+    if (!last) {
+      setFeature('Online', 'Заявок пока нет — отправьте первую', 'idle', 0);
+    } else if (last._pending) {
+      setFeature('Online', 'Заявка создана ' + relTime(last.createdAt) + ' · ждёт отправки', 'wait', 40);
+    } else if (offline) {
+      setFeature('Online', 'Последняя заявка ' + relTime(last.createdAt) + ' · офлайн-копия', 'wait', 45);
+    } else {
+      const mins = Math.floor((Date.now() - new Date(last.createdAt).getTime()) / 60000);
+      const p = mins < 10 ? 100 : (mins < 60 ? 72 : (mins < 1440 ? 45 : 22));
+      setFeature('Online', 'Последняя заявка отправлена ' + relTime(last.createdAt), 'ok', p);
+    }
+
+    /* 2) Контроль статуса — сколько заявок в обработке */
+    const total = orders.length;
+    const pendingCount = orders.filter(function (o) { return o.status !== 'accepted'; }).length;
+    const accepted = total - pendingCount;
+    const share = total ? Math.round((accepted / total) * 100) : 0;
+
+    if (!total) {
+      setFeature('Status', 'Статус появится после отправки', 'idle', 0);
+    } else if (pendingCount > 0) {
+      setFeature('Status', pluralOrders(pendingCount) + ' в обработке' + (offline ? ' · офлайн' : ''), 'wait', share);
+    } else {
+      setFeature('Status', 'Все заявки обработаны', 'ok', 100);
+    }
+
+    /* 3) Защищённый канал — когда последний раз очищали историю */
+    let cleared = null;
+    try { cleared = localStorage.getItem(CLEAR_KEY); } catch (e) { cleared = null; }
+
+    if (!cleared) {
+      setFeature('Channel', 'История ещё не очищалась', 'idle', 0);
+    } else {
+      const cd = new Date(cleared);
+      if (isNaN(cd.getTime())) {
+        setFeature('Channel', 'История ещё не очищалась', 'idle', 0);
+      } else {
+        const days = Math.floor((Date.now() - cd.getTime()) / 86400000);
+        const text = days === 0
+          ? 'История очищена сегодня'
+          : 'История очищена ' + relTime(cleared);
+        setFeature('Channel', text + (offline ? ' · офлайн-копия' : ''), offline ? 'idle' : 'ok', Math.min(100, days * 4));
+      }
+    }
+  }
+
   /* =========================================================
      9. ЭЛЕМЕНТЫ
      ========================================================= */
@@ -394,6 +501,7 @@
 
   function refreshAll() {
     updateBadge();
+    updateLiveCards();
     if (currentScreen === 'admin' && adminGranted) renderAdmin();
     if (currentScreen === 'status') {
       const cur = currentOrder();
@@ -496,6 +604,7 @@
 
     orders = localView();
     updateBadge();
+    updateLiveCards();
     renderStatus(order);
     showScreen('status');
     refreshNote.textContent = dbNote('');
@@ -510,6 +619,7 @@
       await syncOrders();
       const cur = currentOrder();
       if (cur) renderStatus(cur);
+      updateLiveCards();
     }
   });
 
@@ -557,6 +667,7 @@
     }
 
     renderStatus(order);
+    updateLiveCards();
 
     if (showMessage) {
       if (DB_URL && offline) {
@@ -923,6 +1034,7 @@
 
     renderAdmin();
     updateBadge();
+    updateLiveCards();
     if (DB_URL) syncOrders();
   });
 
@@ -937,6 +1049,8 @@
       saveCache([]);
       saveOutbox([]);
       localStorage.removeItem(CURRENT_KEY);
+      /* Запоминаем время очистки — его показывает карточка «Защищённый канал» */
+      try { localStorage.setItem(CLEAR_KEY, new Date().toISOString()); } catch (e) {}
       setAdminMsg('Список заявок очищен.', 'ok');
     } else {
       setAdminMsg('Не удалось очистить: ' + ((res && res.error) || 'ошибка'), 'err');
@@ -944,6 +1058,7 @@
 
     renderAdmin();
     updateBadge();
+    updateLiveCards();
   });
 
   /* =========================================================
@@ -1244,12 +1359,13 @@
   window.addEventListener('hashchange', handleHash);
 
   /* =========================================================
-     18. СОБЫТИЯ СЕТИ И ВКЛАДОК
+     18. СОБЫТИЯ СЕТИ, ВКЛАДОК И ТАЙМЕРЫ
      ========================================================= */
   window.addEventListener('online', function () { if (DB_URL) syncOrders(); });
   window.addEventListener('offline', function () {
     offline = true;
     setSyncBar('offline');
+    updateLiveCards();
   });
 
   window.addEventListener('storage', function (event) {
@@ -1258,6 +1374,18 @@
     refreshAll();
   });
 
+  /* Возврат на вкладку — освежаем данные и карточки */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    updateLiveCards();
+    if (DB_URL) syncOrders();
+  });
+
+  /* Раз в 30 секунд обновляем карточки; синхронизация — по своему таймеру */
+  setInterval(function () {
+    if (!document.hidden) updateLiveCards();
+  }, CARDS_EVERY);
+
   /* =========================================================
      19. СТАРТ
      ========================================================= */
@@ -1265,6 +1393,7 @@
     orders = loadCache();
     loadChat();
     updateBadge();
+    updateLiveCards();
 
     const saved = currentOrder();
     if (saved) renderStatus(saved);
@@ -1279,6 +1408,7 @@
         const cur = currentOrder();
         if (cur) renderStatus(cur);
       }
+      updateLiveCards();
       setInterval(function () { if (!document.hidden) syncOrders(); }, SYNC_EVERY);
     } else {
       setSyncBar('local');
