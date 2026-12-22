@@ -34,6 +34,7 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
+body.modal-open { overflow: hidden; }
 
 button { font: inherit; }
 .hidden { display: none !important; }
@@ -100,11 +101,13 @@ button { font: inherit; }
 .header-link {
   flex: none;
   margin-left: auto;
+  position: relative;
+  top: 6px;
   padding: 6px 2px;
   border: 0;
   background: none;
   color: rgba(255, 255, 255, .93);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: .1px;
@@ -123,7 +126,7 @@ button { font: inherit; }
 }
 @media (max-width: 370px) {
   .header-inner { gap: 9px; padding-left: 12px; padding-right: 12px; }
-  .header-link { font-size: 11.5px; }
+  .header-link { font-size: 10.5px; top: 5px; }
   .header-title { font-size: 16px; }
 }
 
@@ -444,37 +447,53 @@ button { font: inherit; }
 .detail-row dd a:hover { text-decoration: underline; }
 
 /* ---------- Модальные окна ---------- */
+/* Overlay: центрирует карточку, сам прокручивается, учитывает безопасные зоны
+   и динамическую высоту мобильного браузера (100dvh). */
 .modal {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 1000;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
+  height: 100vh;            /* fallback для старых браузеров */
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 12px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
-@media (min-width: 600px) { .modal { align-items: center; padding: 24px; } }
+@media (min-width: 600px) { .modal { padding: 24px; } }
 
 .modal-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background: rgba(11, 34, 62, .48);
   animation: fadeIn .2s ease both;
 }
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 
+/* Карточка: колонка из фиксированной шапки и прокручиваемого тела. */
 .modal-card {
   position: relative;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 520px;
-  max-height: 92vh;
-  overflow: auto;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
   background: var(--card);
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -6px 30px rgba(16, 42, 76, .25);
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(16, 42, 76, .28);
   animation: sheetUp .26s ease both;
 }
 @media (min-width: 600px) {
-  .modal-card { border-radius: 16px; box-shadow: 0 18px 50px rgba(16, 42, 76, .28); }
+  .modal-card { max-height: calc(100dvh - 48px); }
 }
 @keyframes sheetUp {
   from { opacity: 0; transform: translateY(24px); }
@@ -482,6 +501,7 @@ button { font: inherit; }
 }
 
 .modal-head {
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -493,7 +513,14 @@ button { font: inherit; }
   background: var(--card);
   z-index: 2;
 }
-.modal-title { margin: 0; font-size: 16.5px; font-weight: 700; color: var(--primary); }
+.modal-title {
+  margin: 0;
+  min-width: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
 .modal-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .modal-x {
   flex: none;
@@ -508,7 +535,17 @@ button { font: inherit; }
   transition: transform .12s ease, background .18s ease;
 }
 .modal-x:active { transform: scale(.94); background: #eef4fb; }
-.modal-body { padding: 16px; }
+
+/* Тело окна — прокручивается, шапка остаётся сверху. */
+.modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
 
 /* ---------- Модальное окно «Как это работает» ---------- */
 .how-body { font-size: 14px; line-height: 1.55; color: #22303e; }
@@ -551,16 +588,21 @@ button { font: inherit; }
 .how-body .btn { margin-top: 18px; }
 
 /* ---------- ЕГАИС-Гид: чат ---------- */
-.modal-chat { display: flex; flex-direction: column; max-height: 92vh; overflow: hidden; }
+.modal-chat {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 
 .chat-scroll {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 220px;
   background: #f8fbff;
 }
 .bubble {
@@ -590,6 +632,7 @@ button { font: inherit; }
 .typing { font-size: 13px; color: var(--muted); align-self: flex-start; padding: 6px 4px; }
 
 .chat-quick {
+  flex: none;
   display: flex;
   gap: 8px;
   overflow-x: auto;
@@ -615,6 +658,7 @@ button { font: inherit; }
 .chip:active { transform: scale(.96); background: #e4effc; }
 
 .chat-input-row {
+  flex: none;
   display: flex;
   gap: 8px;
   padding: 10px 16px;
@@ -626,11 +670,13 @@ button { font: inherit; }
 .chat-send:disabled { background: #c3cdd9; box-shadow: none; cursor: not-allowed; }
 
 .chat-foot {
+  flex: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
   padding: 8px 16px 14px;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
   background: var(--card);
 }
 .link-btn {
