@@ -447,8 +447,8 @@ button { font: inherit; }
 .detail-row dd a:hover { text-decoration: underline; }
 
 /* ---------- Модальные окна ---------- */
-/* Overlay: центрирует карточку, сам прокручивается, учитывает безопасные зоны
-   и динамическую высоту мобильного браузера (100dvh). */
+/* Overlay: центрирует карточку, сам прокручивается, учитывает safe-area
+   и динамическую высоту мобильного браузера (100dvh вместо 100vh). */
 .modal {
   position: fixed;
   inset: 0;
@@ -460,8 +460,8 @@ button { font: inherit; }
   height: 100dvh;
   max-height: 100dvh;
   padding: 12px;
-  padding-top: max(12px, env(safe-area-inset-top));
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -500,6 +500,7 @@ button { font: inherit; }
   to   { opacity: 1; transform: none; }
 }
 
+/* Шапка окна: всегда видна сверху, не скроллится. */
 .modal-head {
   flex: none;
   display: flex;
@@ -536,7 +537,7 @@ button { font: inherit; }
 }
 .modal-x:active { transform: scale(.94); background: #eef4fb; }
 
-/* Тело окна — прокручивается, шапка остаётся сверху. */
+/* Тело окна — прокручивается; шапка остаётся сверху. */
 .modal-body {
   flex: 1 1 auto;
   min-height: 0;
