@@ -16,7 +16,7 @@
  *   BOT_TOKEN, CHAT_ID, AI_KEY — в ScriptProperties, наружу не отдаются.
  *
  * API:
- *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured }
+ *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured, cloudUtmActive }
  *   POST /exec  { action: 'createOrder', address, clientId, createdAt }
  *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }   — публичный
  *   POST /exec  { action: 'adminLogin', password }                       — вход
@@ -28,6 +28,7 @@
  *   POST /exec  { action: 'testTelegram', session }
  *   POST /exec  { action: 'saveAiSettings', session, aiUrl, aiKey, aiModel, aiSystemPrompt }
  *   POST /exec  { action: 'testAi', session }
+ *   POST /exec  { action: 'saveCloudUtmStatus', session, active: true|false }
  *   POST /exec  { action: 'changePassword', session, oldPassword, newPassword }
  */
 
@@ -41,6 +42,10 @@ var PROP_AI_URL    = 'AI_URL';
 var PROP_AI_KEY    = 'AI_KEY';
 var PROP_AI_MODEL  = 'AI_MODEL';
 var PROP_AI_PROMPT = 'AI_PROMPT';
+
+/* Статус «Облачный УТМ»: 'true' — активен, 'false' — не активен.
+   Если свойство не задано — считается активным. */
+var PROP_CLOUD_UTM = 'CLOUD_UTM_ACTIVE';
 
 var PROP_PWD_HASH = 'ADMIN_PASSWORD_HASH';
 var PWD_SALT = 'egais-utm-2026';
@@ -72,7 +77,8 @@ function doGet() {
     ok: true,
     orders: readOrders(),
     telegramConfigured: isTelegramConfigured_(),
-    aiConfigured: isAiConfigured_()
+    aiConfigured: isAiConfigured_(),
+    cloudUtmActive: isCloudUtmActive_()
   });
 }
 
@@ -111,6 +117,7 @@ function doPost(e) {
       if (action === 'testTelegram') return testTelegram_(data);
       if (action === 'saveAiSettings') return saveAiSettings_(data);
       if (action === 'testAi') return testAi_(data);
+      if (action === 'saveCloudUtmStatus') return saveCloudUtmStatus_(data);
       if (action === 'changePassword') return changePassword_(data);
       return jsonOut({ ok: false, error: 'Неизвестное действие: ' + action });
     }
@@ -134,6 +141,24 @@ function doPost(e) {
 
 function props_() {
   return PropertiesService.getScriptProperties();
+}
+
+/** Статус «Облачный УТМ»: по умолчанию активен. */
+function isCloudUtmActive_() {
+  var v = String(props_().getProperty(PROP_CLOUD_UTM) || '').trim().toLowerCase();
+  if (v === 'false' || v === '0' || v === 'no') return false;
+  return true;
+}
+
+/**
+ * Сохранение статуса «Облачный УТМ» из админ-панели.
+ * active: true — активен, false — не активен.
+ * Вызывается только после проверки токена сессии (см. doPost).
+ */
+function saveCloudUtmStatus_(data) {
+  var active = data.active === true || data.active === 'true';
+  props_().setProperty(PROP_CLOUD_UTM, active ? 'true' : 'false');
+  return jsonOut({ ok: true, cloudUtmActive: isCloudUtmActive_() });
 }
 
 /* ---------------------------------------------------------
@@ -236,7 +261,8 @@ function adminLogin_(data) {
   return jsonOut({
     ok: true,
     token: token,
-    expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString()
+    expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
+    cloudUtmActive: isCloudUtmActive_()
   });
 }
 
@@ -284,7 +310,7 @@ function createOrder_(data) {
   if (clientId) {
     for (var i = 0; i < orders.length; i++) {
       if (orders[i].clientId && orders[i].clientId === clientId) {
-        return jsonOut({ ok: true, order: orders[i], duplicate: true });
+        return jsonOut({ ok: true, order: orders[i], duplicate: true, cloudUtmActive: isCloudUtmActive_() });
       }
     }
   }
@@ -310,7 +336,7 @@ function createOrder_(data) {
   /* Уведомление в Telegram — ошибки не мешают сохранению */
   try { notifyNewOrders_([order]); } catch (errTg) {}
 
-  return jsonOut({ ok: true, order: order });
+  return jsonOut({ ok: true, order: order, cloudUtmActive: isCloudUtmActive_() });
 }
 
 function acceptOrder_(data) {
@@ -334,12 +360,17 @@ function acceptOrder_(data) {
   if (!found) return jsonOut({ ok: false, error: 'Заявка №' + id + ' не найдена' });
 
   writeOrders(orders);
-  return jsonOut({ ok: true, order: found, orders: readOrders() });
+  return jsonOut({
+    ok: true,
+    order: found,
+    orders: readOrders(),
+    cloudUtmActive: isCloudUtmActive_()
+  });
 }
 
 function clearOrders_() {
   writeOrders([]);
-  return jsonOut({ ok: true, orders: [] });
+  return jsonOut({ ok: true, orders: [], cloudUtmActive: isCloudUtmActive_() });
 }
 
 /* ---------------------------------------------------------
