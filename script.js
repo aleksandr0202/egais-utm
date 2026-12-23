@@ -894,9 +894,11 @@
     document.body.style.overflow = '';
   }
 
-  if (btnSupport) btnSupport.addEventListener('click', function () { openModal('supportModal'); });
+  /* «ЕГАИС-Гид» и «Техническая поддержка» теперь в боковом меню:
+     перед открытием окна меню закрывается. */
+  if (btnSupport) btnSupport.addEventListener('click', function () { closeDrawer(); openModal('supportModal'); });
   if (btnSupportBack) btnSupportBack.addEventListener('click', function () { showScreen('home'); });
-  if (btnAiChat) btnAiChat.addEventListener('click', function () { openModal('aiModal'); });
+  if (btnAiChat) btnAiChat.addEventListener('click', function () { closeDrawer(); openModal('aiModal'); });
   if (btnHowItWorks) btnHowItWorks.addEventListener('click', function () { openModal('howModal'); });
 
   /* Закрытие по клику на фон и по кнопкам с data-close */
