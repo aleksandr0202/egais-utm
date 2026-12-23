@@ -490,6 +490,115 @@
   </div>
 </div>
 
+<!-- Модальное окно: «Ведутся технические работы» (шуточный режим, maintenanceMode === true) -->
+<div class="modal hidden" id="maintModal" role="dialog" aria-modal="true" aria-labelledby="maintModalTitle">
+  <div class="modal-backdrop" data-close="maintModal"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 class="modal-title" id="maintModalTitle">Ведутся технические работы</h3>
+      <button type="button" class="modal-x" data-close="maintModal" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="modal-body maint-body">
+      <p class="maint-sub">Облачный УТМ ушёл на технический перерыв. Скоро всё заработает!</p>
+
+      <div class="maint-art" aria-hidden="true">
+        <svg viewBox="0 0 340 200" fill="none" role="img" aria-label="Мужики с квасом у сервера">
+          <rect x="0" y="0" width="340" height="200" rx="12" fill="#eaf2fb"/>
+          <rect x="0" y="170" width="340" height="30" fill="#d7e5f4"/>
+
+          <!-- сервер -->
+          <g class="maint-sway maint-sway-3">
+            <rect x="16" y="60" width="58" height="110" rx="8" fill="#2b5a8f"/>
+            <rect x="23" y="70" width="44" height="20" rx="4" fill="#3f74b0"/>
+            <rect x="23" y="96" width="44" height="20" rx="4" fill="#3f74b0"/>
+            <rect x="23" y="122" width="44" height="20" rx="4" fill="#3f74b0"/>
+            <circle cx="30" cy="80" r="3" fill="#7fe3a1"/>
+            <circle cx="30" cy="106" r="3" fill="#f2a20c"/>
+            <circle cx="30" cy="132" r="3" fill="#7fe3a1"/>
+            <path d="M40 80h20M40 106h20M40 132h20" stroke="#a9c9ee" stroke-width="2" stroke-linecap="round"/>
+            <g class="maint-steam">
+              <circle cx="64" cy="56" r="4" fill="#ffffff" opacity=".8"/>
+              <circle cx="74" cy="46" r="3" fill="#ffffff" opacity=".7"/>
+            </g>
+          </g>
+
+          <!-- первый мужик с бутылкой «Квас» -->
+          <g class="maint-sway">
+            <ellipse cx="120" cy="172" rx="34" ry="7" fill="#c3d6ea"/>
+            <rect x="100" y="128" width="40" height="44" rx="12" fill="#4a7fb5"/>
+            <circle cx="120" cy="112" r="15" fill="#f2c9a0"/>
+            <path d="M105 110c2-10 9-15 15-15s13 5 15 15c-4-3-9-4-15-4s-11 1-15 4z" fill="#6b4a2f"/>
+            <path d="M108 122c4 8 20 8 24 0-3 9-21 9-24 0z" fill="#8a5a35"/>
+            <circle cx="114" cy="111" r="1.6" fill="#2b2b2b"/>
+            <circle cx="126" cy="111" r="1.6" fill="#2b2b2b"/>
+            <rect x="136" y="134" width="12" height="26" rx="4" fill="#7a4a1e"/>
+            <rect x="138" y="140" width="8" height="12" rx="2" fill="#fff3d6"/>
+            <text x="142" y="149" font-size="5" text-anchor="middle" fill="#7a4a1e" font-family="Arial, sans-serif">Квас</text>
+            <g class="maint-bubble">
+              <circle cx="152" cy="128" r="3.5" fill="#ffffff" opacity=".9"/>
+            </g>
+            <g class="maint-bubble maint-bubble-2">
+              <circle cx="158" cy="118" r="2.5" fill="#ffffff" opacity=".8"/>
+            </g>
+          </g>
+
+          <!-- второй мужик с бутылкой «Лимонад» и большим пальцем вверх -->
+          <g class="maint-sway maint-sway-2">
+            <ellipse cx="212" cy="172" rx="34" ry="7" fill="#c3d6ea"/>
+            <rect x="192" y="126" width="40" height="46" rx="12" fill="#3f8f6e"/>
+            <circle cx="212" cy="110" r="15" fill="#e8b98c"/>
+            <path d="M197 108c2-10 8-15 15-15s13 5 15 15c-4-3-9-4-15-4s-11 1-15 4z" fill="#a8754a"/>
+            <path d="M200 120c4 8 20 8 24 0-3 9-21 9-24 0z" fill="#8a5a35"/>
+            <circle cx="206" cy="109" r="1.6" fill="#2b2b2b"/>
+            <circle cx="218" cy="109" r="1.6" fill="#2b2b2b"/>
+            <rect x="180" y="132" width="12" height="26" rx="4" fill="#2e7d4f"/>
+            <rect x="182" y="138" width="8" height="12" rx="2" fill="#ffffff"/>
+            <text x="186" y="147" font-size="4" text-anchor="middle" fill="#2e7d4f" font-family="Arial, sans-serif">Лим.</text>
+            <path d="M234 118c6-2 10 2 8 8-1 3-4 4-7 4" stroke="#f2c9a0" stroke-width="6" stroke-linecap="round"/>
+            <rect x="238" y="108" width="10" height="16" rx="5" fill="#f2c9a0"/>
+          </g>
+
+          <!-- третий мужик -->
+          <g class="maint-sway maint-sway-3">
+            <ellipse cx="286" cy="172" rx="30" ry="6" fill="#c3d6ea"/>
+            <rect x="268" y="134" width="36" height="38" rx="11" fill="#8a5a9e"/>
+            <circle cx="286" cy="120" r="13" fill="#f2c9a0"/>
+            <path d="M273 118c2-9 7-13 13-13s11 4 13 13c-3-3-8-4-13-4s-10 1-13 4z" fill="#5a3b22"/>
+            <path d="M276 129c3 7 17 7 20 0-3 8-17 8-20 0z" fill="#6d4423"/>
+            <circle cx="281" cy="119" r="1.5" fill="#2b2b2b"/>
+            <circle cx="291" cy="119" r="1.5" fill="#2b2b2b"/>
+            <rect x="300" y="140" width="10" height="22" rx="4" fill="#7a4a1e"/>
+            <g class="maint-bubble maint-bubble-3">
+              <circle cx="316" cy="132" r="3" fill="#ffffff" opacity=".85"/>
+            </g>
+          </g>
+
+          <!-- гаечный ключ на полу -->
+          <g transform="rotate(-14 160 178)">
+            <rect x="140" y="176" width="44" height="6" rx="3" fill="#9fb3c8"/>
+            <circle cx="186" cy="179" r="8" fill="#9fb3c8"/>
+            <circle cx="186" cy="179" r="3.4" fill="#eaf2fb"/>
+            <circle cx="137" cy="179" r="7" fill="#9fb3c8"/>
+            <circle cx="137" cy="179" r="2.8" fill="#eaf2fb"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="maint-working" aria-hidden="true">Идут работы…</div>
+
+      <ul class="maint-quotes">
+        <li>«Ща, ещё по одной — и накладные примутся сами»</li>
+        <li>«Сервер греется, не мешай»</li>
+        <li>«Техперерыв 5 минут»</li>
+      </ul>
+
+      <button type="button" class="btn btn-primary btn-block" id="maintAgain">Проверить снова</button>
+      <button type="button" class="btn btn-ghost btn-block" data-close="maintModal">Понятно, подожду</button>
+      <p class="refresh-note" id="maintNote" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+
 <!-- Модальное окно: ИИ-консультант (открывается из меню «ЕГАИС-Гид») -->
 <div class="modal hidden" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
   <div class="modal-backdrop" data-close="aiModal"></div>
