@@ -1,1 +1,354 @@
-<!DOCTYPE html> <html lang=ru> <head> <meta charset=utf-8> <meta name=viewport conte…
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a4b8c">
+  <meta name="description" content="ЕГАИС Cloud — приём накладных: заявка онлайн и контроль статуса.">
+  <title>ЕГАИС Cloud — Приём накладных</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230a4b8c' d='M12 1.8 4 4.8v6.4c0 5.1 3.4 9.5 8 11 4.6-1.5 8-5.9 8-11V4.8z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <button type="button" class="logo" id="logoBtn" aria-label="ЕГАИС Cloud — логотип">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2.2 4.5 5v6.1c0 4.9 3.2 9 7.5 10.6 4.3-1.6 7.5-5.7 7.5-10.6V5L12 2.2z"/>
+        <path d="M8.7 12.2l2.3 2.3 4.3-4.6"/>
+      </svg>
+    </button>
+    <div class="header-titles">
+      <div class="header-title">ЕГАИС Cloud</div>
+      <button type="button" class="header-link" id="btnHowItWorks">Как это работает</button>
+    </div>
+  </div>
+</header>
+
+<main class="container" id="app">
+
+  <!-- Экран 1. Главная -->
+  <section class="screen is-active" id="screen-home">
+    <div class="card hero">
+      <div class="hero-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/>
+          <path d="M14 3v5h5"/>
+          <path d="M9 13h6M9 17h4"/>
+        </svg>
+      </div>
+      <h2 class="hero-title">Приём накладных</h2>
+      <p class="hero-text">Отправьте заявку на приём накладных. Ответ придёт в течение нескольких минут.</p>
+      <button type="button" class="btn btn-primary btn-block" id="btnStart">Принять накладные</button>
+    </div>
+
+    <!-- Живые карточки: статус обновляется скриптом -->
+    <div class="features">
+      <div class="card feature">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 10h16"/></svg>
+        <div class="feature-body">
+          <div class="feature-title">Заявка онлайн</div>
+          <div class="feature-text">Без звонков и личного присутствия</div>
+          <div class="feature-status" id="liveOnline" aria-live="polite">
+            <span class="feature-dot is-idle" aria-hidden="true"></span>
+            <span class="feature-status-text">Заявок пока нет — отправьте первую</span>
+          </div>
+          <div class="feature-progress" aria-hidden="true"><span class="feature-progress-fill" id="barOnline"></span></div>
+        </div>
+      </div>
+
+      <div class="card feature">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <div class="feature-body">
+          <div class="feature-title">Контроль статуса</div>
+          <div class="feature-text">Проверка в любой момент</div>
+          <div class="feature-status" id="liveStatus" aria-live="polite">
+            <span class="feature-dot is-idle" aria-hidden="true"></span>
+            <span class="feature-status-text">Статус появится после отправки</span>
+          </div>
+          <div class="feature-progress" aria-hidden="true"><span class="feature-progress-fill" id="barStatus"></span></div>
+        </div>
+      </div>
+
+      <div class="card feature">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3.2v5.4c0 4.4-3 8.1-7.5 9.6-4.5-1.5-7.5-5.2-7.5-9.6V6.2L12 3z"/></svg>
+        <div class="feature-body">
+          <div class="feature-title">Защищённый канал</div>
+          <div class="feature-text">Защищённая синхронизация</div>
+          <div class="feature-status" id="liveChannel" aria-live="polite">
+            <span class="feature-dot is-idle" aria-hidden="true"></span>
+            <span class="feature-status-text">История ещё не очищалась</span>
+          </div>
+          <div class="feature-progress" aria-hidden="true"><span class="feature-progress-fill" id="barChannel"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card support-card">
+      <div class="support-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 13a8 8 0 0 1 16 0"/>
+          <path d="M4 13v3a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2z"/>
+          <path d="M20 13v3a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2z"/>
+          <path d="M17 18v1a2 2 0 0 1-2 2h-3"/>
+        </svg>
+      </div>
+      <div class="support-body">
+        <div class="support-title">Нужна помощь?</div>
+        <div class="support-text">ИИ-консультант ответит сразу, специалисты поддержки — по телефону или почте.</div>
+        <div class="support-actions">
+          <button type="button" class="btn btn-ghost" id="btnAiChat">ЕГАИС-Гид</button>
+          <button type="button" class="btn btn-ghost" id="btnSupport">Техническая поддержка</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Экран 2. Форма заявки -->
+  <section class="screen" id="screen-form">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="btnBack" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="screen-title">Приём накладных</h2>
+    </div>
+
+    <form class="card" id="orderForm" novalidate>
+      <label class="field-label" id="addrLabel">Адрес организации</label>
+
+      <!-- Кастомный выпадающий список: свой белый список вместо системного select -->
+      <div class="dd" id="addrDd">
+        <button type="button" class="dd-field is-placeholder" id="addrField" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="addrLabel">
+          <span class="dd-value" id="addrValue">Выберите адрес организации</span>
+          <span class="dd-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </span>
+        </button>
+        <ul class="dd-list hidden" id="addrList" role="listbox" aria-labelledby="addrLabel">
+          <li class="dd-item" role="option" aria-selected="false" data-value="Душнов (Марьинский парк)">Душнов (Марьинский парк)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Жиров (Генерала белова)">Жиров (Генерала белова)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Душнов (Верхние Поля)">Душнов (Верхние Поля)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Душнов (Гурьянова)">Душнов (Гурьянова)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Душнов (Пруды)">Душнов (Пруды)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Вабищевич (Ликова18а)">Вабищевич (Ликова18а)</li>
+          <li class="dd-item" role="option" aria-selected="false" data-value="Даурова">Даурова</li>
+          <li class="dd-item dd-item-manual" role="option" aria-selected="false" data-value="__manual">Другое (ввести вручную)</li>
+        </ul>
+      </div>
+
+      <div class="manual-wrap hidden" id="manualWrap">
+        <textarea class="field" id="address" name="address" rows="3" maxlength="300" placeholder="Например: г. Москва, ул. Ленина, д. 1" autocomplete="street-address"></textarea>
+      </div>
+
+      <p class="field-hint" id="addressHint">Выберите адрес из списка — он уйдёт в заявку полностью.</p>
+      <button type="submit" class="btn btn-primary btn-block" id="btnSubmit" disabled>Отправить заявку</button>
+      <button type="button" class="btn btn-ghost btn-block" id="btnCancel">Отмена</button>
+    </form>
+  </section>
+
+  <!-- Экран 3. Статус заявки -->
+  <section class="screen" id="screen-status">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="btnStatusBack" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="screen-title">Статус заявки</h2>
+    </div>
+
+    <div class="card status-card">
+      <div class="status-banner is-pending" id="statusBanner" role="status" aria-live="polite">
+        <span class="status-icon" id="statusIcon" aria-hidden="true"></span>
+        <div>
+          <div class="status-title" id="statusTitle">Ваша заявка в обработке</div>
+          <div class="status-sub" id="statusSub">Заявка №0000 принята. Ожидайте подтверждения.</div>
+        </div>
+      </div>
+
+      <dl class="details">
+        <div class="detail-row"><dt>Номер заявки</dt><dd id="detailNumber">—</dd></div>
+        <div class="detail-row"><dt>Адрес организации</dt><dd id="detailAddress">—</dd></div>
+        <div class="detail-row"><dt>Дата и время</dt><dd id="detailDate">—</dd></div>
+      </dl>
+
+      <button type="button" class="btn btn-primary btn-block" id="btnRefresh">Проверить статус</button>
+      <button type="button" class="btn btn-ghost btn-block" id="btnNewOrder">Новая заявка</button>
+      <p class="refresh-note" id="refreshNote" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- Экран поддержки (открывается по #support) -->
+  <section class="screen" id="screen-support">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="btnSupportBack" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="screen-title">Техническая поддержка</h2>
+    </div>
+
+    <div class="card">
+      <div class="support-lead">
+        <div class="support-lead-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 13a8 8 0 0 1 16 0"/>
+            <path d="M4 13v3a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2z"/>
+            <path d="M20 13v3a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2z"/>
+            <path d="M17 18v1a2 2 0 0 1-2 2h-3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="support-lead-title">Мы на связи</div>
+          <div class="support-lead-text">Обратитесь удобным способом — ответим и поможем с приёмом накладных.</div>
+        </div>
+      </div>
+
+      <dl class="details">
+        <div class="detail-row"><dt>Телефон</dt><dd><a href="tel:+79000533232">+7 900 053-32-32</a></dd></div>
+        <div class="detail-row"><dt>Электронная почта</dt><dd><a href="mailto:itcom48@mail.ru">itcom48@mail.ru</a></dd></div>
+        <div class="detail-row"><dt>Режим работы</dt><dd>Пн–Вс, 9:00–23:00 (МСК)</dd></div>
+        <div class="detail-row"><dt>Время ответа</dt><dd>до 15 минут</dd></div>
+      </dl>
+
+      <a class="btn btn-primary btn-block" href="tel:+79000533232">Позвонить в поддержку</a>
+      <a class="btn btn-ghost btn-block" href="mailto:itcom48@mail.ru">Написать на почту</a>
+      <p class="support-hint">При обращении по телефону или почте укажите номер заявки — так мы быстрее найдём её в системе.</p>
+    </div>
+  </section>
+
+  <!-- Скрытая админ-панель (#admin или 5 нажатий по логотипу) -->
+  <section class="screen" id="screen-admin">
+    <div class="screen-head">
+      <button type="button" class="back-btn" id="btnAdminExit" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="screen-title">Панель администратора</h2>
+    </div>
+
+    <div class="card" id="adminLogin">
+      <label class="field-label" for="adminPassword">Пароль доступа</label>
+      <input class="field input-single" type="password" id="adminPassword" placeholder="Введите пароль" autocomplete="off">
+      <p class="error hidden" id="adminError">Неверный пароль. Попробуйте ещё раз.</p>
+      <button type="button" class="btn btn-primary btn-block" id="btnAdminLogin" style="margin-top:14px">Войти</button>
+    </div>
+
+    <div class="hidden" id="adminPanel">
+      <div class="card admin-summary">
+        <div><span class="stat-num" id="statAll">0</span><span class="stat-label">всего</span></div>
+        <div><span class="stat-num" id="statPending">0</span><span class="stat-label">в обработке</span></div>
+        <div><span class="stat-num" id="statAccepted">0</span><span class="stat-label">принято</span></div>
+      </div>
+
+      <div id="ordersList"></div>
+
+      <button type="button" class="btn btn-danger-ghost btn-block" id="btnClearAll">Очистить всё</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- Модальное окно: техническая поддержка -->
+<div class="modal hidden" id="supportModal" role="dialog" aria-modal="true" aria-labelledby="supportModalTitle">
+  <div class="modal-backdrop" data-close="supportModal"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 class="modal-title" id="supportModalTitle">Техническая поддержка</h3>
+      <button type="button" class="modal-x" data-close="supportModal" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="modal-body">
+      <dl class="details">
+        <div class="detail-row"><dt>Телефон</dt><dd><a href="tel:+79000533232">+7 900 053-32-32</a></dd></div>
+        <div class="detail-row"><dt>Telegram</dt><dd><a href="https://t.me/egais_utm_support" target="_blank" rel="noopener">@egais_utm_support</a></dd></div>
+        <div class="detail-row"><dt>Электронная почта</dt><dd><a href="mailto:itcom48@mail.ru">itcom48@mail.ru</a></dd></div>
+        <div class="detail-row"><dt>Время работы</dt><dd>Пн–Вс, 9:00–23:00 (МСК)</dd></div>
+      </dl>
+      <a class="btn btn-primary btn-block" href="tel:+79000533232">Позвонить</a>
+      <button type="button" class="btn btn-ghost btn-block" data-close="supportModal">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно: «Как это работает» (кнопка под названием в шапке) -->
+<div class="modal hidden" id="howModal" role="dialog" aria-modal="true" aria-labelledby="howModalTitle">
+  <div class="modal-backdrop" data-close="howModal"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 class="modal-title" id="howModalTitle">Как работает облачный приём накладных</h3>
+      <button type="button" class="modal-x" data-close="howModal" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="modal-body how-body">
+      <p class="how-lead">Обычный приём накладных через ЕГАИС требует установки специального программного обеспечения, настройки компьютера, подключения флешки с сертификатом и постоянного контроля процесса. Это отнимает время, требует технических знаний и часто приводит к ошибкам.</p>
+
+      <p>Наш сервис работает по-другому.</p>
+
+      <p>Мы полностью перенесли приём накладных в защищённое облако. Вам больше не нужно:</p>
+      <ul>
+        <li>устанавливать УТМ на компьютер;</li>
+        <li>подключать флешку с электронной подписью;</li>
+        <li>настраивать программы и следить за их работой;</li>
+        <li>сидеть у компьютера и ждать ответа от ЕГАИС.</li>
+      </ul>
+
+      <p class="how-sub">Как это происходит:</p>
+      <ul>
+        <li>Вы просто нажимаете кнопку «Принять накладные» в нашем сервисе.</li>
+        <li>Система автоматически формирует и отправляет заявку в ЕГАИС через защищённый облачный канал.</li>
+        <li>Облачный УТМ самостоятельно обрабатывает ваши накладные.</li>
+        <li>После обработки система получает ответ от ЕГАИС.</li>
+        <li>Вам на почту или в личный кабинет приходит готовый отчёт: какие накладные приняты, какие отклонены и по какой причине.</li>
+        <li>Весь процесс занимает обычно от нескольких минут. Вы можете в любой момент проверить статус заявок прямо в сервисе.</li>
+      </ul>
+
+      <p class="how-sub">Главные преимущества:</p>
+      <ul>
+        <li>Не нужно ничего устанавливать и настраивать</li>
+        <li>Не нужна флешка и постоянный доступ к компьютеру</li>
+        <li>Приём накладных происходит автоматически</li>
+        <li>Вы получаете готовый отчёт без лишних действий</li>
+        <li>Все данные передаются по защищённому каналу</li>
+      </ul>
+
+      <p>По сути, облако берёт на себя всю техническую работу, а вы просто запускаете процесс и получаете результат.</p>
+
+      <button type="button" class="btn btn-primary btn-block" data-close="howModal">Понятно</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно: ИИ-консультант (кнопка «ЕГАИС-Гид» на главной) -->
+<div class="modal hidden" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+  <div class="modal-backdrop" data-close="aiModal"></div>
+  <div class="modal-card modal-chat">
+    <div class="modal-head">
+      <div>
+        <h3 class="modal-title" id="aiModalTitle">ИИ-консультант</h3>
+        <div class="modal-sub">Отвечает на любые вопросы</div>
+      </div>
+      <button type="button" class="modal-x" data-close="aiModal" aria-label="Закрыть">✕</button>
+    </div>
+
+    <div class="chat-scroll" id="aiMessages" aria-live="polite"></div>
+
+    <div class="chat-quick" id="aiQuick">
+      <button type="button" class="chip" data-q="Чем можешь помочь?">Чем можешь помочь?</button>
+      <button type="button" class="chip" data-q="Как принять накладные?">Как принять накладные?</button>
+      <button type="button" class="chip" data-q="Помощь по сайту">Помощь по сайту</button>
+      <button type="button" class="chip" data-q="Контакты поддержки">Контакты поддержки</button>
+    </div>
+
+    <div class="chat-input-row">
+      <textarea class="field chat-input" id="aiInput" rows="1" maxlength="1000" placeholder="Задайте вопрос…"></textarea>
+      <button type="button" class="btn btn-primary chat-send" id="aiSend" aria-label="Отправить">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>
+      </button>
+    </div>
+    <div class="chat-foot" style="justify-content:flex-start;padding-bottom:12px">
+      <button type="button" class="link-btn" id="aiClear">Очистить чат</button>
+    </div>
+  </div>
+</div>
+
+<footer class="app-footer">© ЕГАИС Cloud</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
