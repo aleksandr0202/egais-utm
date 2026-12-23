@@ -16,7 +16,7 @@
  *   BOT_TOKEN, CHAT_ID, AI_KEY — в ScriptProperties, наружу не отдаются.
  *
  * API:
- *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured, cloudUtmActive }
+ *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured, cloudUtmActive, maintenanceMode }
  *   POST /exec  { action: 'createOrder', address, clientId, createdAt }
  *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }   — публичный
  *   POST /exec  { action: 'adminLogin', password }                       — вход
@@ -29,6 +29,7 @@
  *   POST /exec  { action: 'saveAiSettings', session, aiUrl, aiKey, aiModel, aiSystemPrompt }
  *   POST /exec  { action: 'testAi', session }
  *   POST /exec  { action: 'saveCloudUtmStatus', session, active: true|false }
+ *   POST /exec  { action: 'saveMaintenanceMode', session, enabled: true|false }
  *   POST /exec  { action: 'changePassword', session, oldPassword, newPassword }
  */
 
@@ -46,6 +47,10 @@ var PROP_AI_PROMPT = 'AI_PROMPT';
 /* Статус «Облачный УТМ»: 'true' — активен, 'false' — не активен.
    Если свойство не задано — считается активным. */
 var PROP_CLOUD_UTM = 'CLOUD_UTM_ACTIVE';
+
+/* Шуточный режим «Ведутся технические работы»: 'false' по умолчанию.
+   Отдельная настройка, с «Облачным УТМ» не связана. */
+var PROP_MAINTENANCE = 'MAINTENANCE_MODE';
 
 var PROP_PWD_HASH = 'ADMIN_PASSWORD_HASH';
 var PWD_SALT = 'egais-utm-2026';
@@ -78,7 +83,8 @@ function doGet() {
     orders: readOrders(),
     telegramConfigured: isTelegramConfigured_(),
     aiConfigured: isAiConfigured_(),
-    cloudUtmActive: isCloudUtmActive_()
+    cloudUtmActive: isCloudUtmActive_(),
+    maintenanceMode: isMaintenanceMode_()
   });
 }
 
@@ -118,6 +124,7 @@ function doPost(e) {
       if (action === 'saveAiSettings') return saveAiSettings_(data);
       if (action === 'testAi') return testAi_(data);
       if (action === 'saveCloudUtmStatus') return saveCloudUtmStatus_(data);
+      if (action === 'saveMaintenanceMode') return saveMaintenanceMode_(data);
       if (action === 'changePassword') return changePassword_(data);
       return jsonOut({ ok: false, error: 'Неизвестное действие: ' + action });
     }
@@ -158,7 +165,32 @@ function isCloudUtmActive_() {
 function saveCloudUtmStatus_(data) {
   var active = data.active === true || data.active === 'true';
   props_().setProperty(PROP_CLOUD_UTM, active ? 'true' : 'false');
-  return jsonOut({ ok: true, cloudUtmActive: isCloudUtmActive_() });
+  return jsonOut({
+    ok: true,
+    cloudUtmActive: isCloudUtmActive_(),
+    maintenanceMode: isMaintenanceMode_()
+  });
+}
+
+/** Шуточный режим «Ведутся технические работы»: по умолчанию выключен. */
+function isMaintenanceMode_() {
+  var v = String(props_().getProperty(PROP_MAINTENANCE) || '').trim().toLowerCase();
+  return v === 'true' || v === '1' || v === 'yes';
+}
+
+/**
+ * Включение/выключение режима «Ведутся технические работы» из админ-панели.
+ * enabled: true — включить, false — выключить.
+ * Вызывается только после проверки токена сессии (см. doPost).
+ */
+function saveMaintenanceMode_(data) {
+  var enabled = data.enabled === true || data.enabled === 'true';
+  props_().setProperty(PROP_MAINTENANCE, enabled ? 'true' : 'false');
+  return jsonOut({
+    ok: true,
+    maintenanceMode: isMaintenanceMode_(),
+    cloudUtmActive: isCloudUtmActive_()
+  });
 }
 
 /* ---------------------------------------------------------
@@ -262,7 +294,8 @@ function adminLogin_(data) {
     ok: true,
     token: token,
     expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
-    cloudUtmActive: isCloudUtmActive_()
+    cloudUtmActive: isCloudUtmActive_(),
+    maintenanceMode: isMaintenanceMode_()
   });
 }
 
@@ -310,7 +343,10 @@ function createOrder_(data) {
   if (clientId) {
     for (var i = 0; i < orders.length; i++) {
       if (orders[i].clientId && orders[i].clientId === clientId) {
-        return jsonOut({ ok: true, order: orders[i], duplicate: true, cloudUtmActive: isCloudUtmActive_() });
+        return jsonOut({
+          ok: true, order: orders[i], duplicate: true,
+          cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_()
+        });
       }
     }
   }
@@ -336,7 +372,10 @@ function createOrder_(data) {
   /* Уведомление в Telegram — ошибки не мешают сохранению */
   try { notifyNewOrders_([order]); } catch (errTg) {}
 
-  return jsonOut({ ok: true, order: order, cloudUtmActive: isCloudUtmActive_() });
+  return jsonOut({
+    ok: true, order: order,
+    cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_()
+  });
 }
 
 function acceptOrder_(data) {
@@ -364,13 +403,17 @@ function acceptOrder_(data) {
     ok: true,
     order: found,
     orders: readOrders(),
-    cloudUtmActive: isCloudUtmActive_()
+    cloudUtmActive: isCloudUtmActive_(),
+    maintenanceMode: isMaintenanceMode_()
   });
 }
 
 function clearOrders_() {
   writeOrders([]);
-  return jsonOut({ ok: true, orders: [], cloudUtmActive: isCloudUtmActive_() });
+  return jsonOut({
+    ok: true, orders: [],
+    cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_()
+  });
 }
 
 /* ---------------------------------------------------------
