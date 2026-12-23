@@ -40,9 +40,9 @@ button { font: inherit; }
 .hidden { display: none !important; }
 
 /* ---------- Шапка ----------
-   Одна строка без переносов: логотип и название слева, «Как это работает»
-   справа. Бейджа с числом заявок здесь нет — статус показывает карточка
-   «Контроль статуса» на главной. */
+   Слева: логотип и название «ЕГАИС Cloud». Под названием, с выравниванием
+   по левому краю — ссылка «Как это работает». Правая часть шапки пустая,
+   бейджа с числом заявок здесь нет. */
 .app-header {
   position: sticky;
   top: 0;
@@ -77,8 +77,17 @@ button { font: inherit; }
   transition: transform .12s ease, background .2s ease;
 }
 .logo:active { transform: scale(.95); background: rgba(255, 255, 255, .22); }
-.header-titles { flex: 1 1 auto; min-width: 0; }
+
+.header-titles {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
 .header-title {
+  max-width: 100%;
   font-size: 17px;
   font-weight: 700;
   letter-spacing: .2px;
@@ -87,54 +96,45 @@ button { font: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.header-subtitle {
-  font-size: 12.5px;
-  opacity: .82;
-  letter-spacing: .2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
-/* Ссылка «Как это работает» в правом верхнем углу шапки */
+/* Ссылка «Как это работает» — прямо под названием, слева */
 .header-link {
-  flex: none;
-  margin-left: auto;
-  position: relative;
-  top: 6px;
-  padding: 6px 2px;
+  align-self: flex-start;
+  margin: 0;
+  padding: 0;
   border: 0;
   background: none;
-  color: rgba(255, 255, 255, .93);
-  font-size: 11.5px;
-  font-weight: 600;
+  color: rgba(255, 255, 255, .9);
+  font-size: 12.5px;
+  font-weight: 500;
   line-height: 1.2;
   letter-spacing: .1px;
   white-space: nowrap;
   cursor: pointer;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
   -webkit-tap-highlight-color: transparent;
   transition: opacity .16s ease;
 }
-.header-link:hover { opacity: .8; text-decoration: underline; }
-.header-link:active { opacity: .72; }
+.header-link:hover { opacity: .8; }
+.header-link:active { opacity: .7; }
 .header-link:focus-visible {
   outline: 2px solid rgba(255, 255, 255, .85);
-  outline-offset: 3px;
-  border-radius: 6px;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
-/* Узкие экраны (360–370px): уменьшаем шрифты, ссылка остаётся в той же строке */
+/* Узкие экраны (360–370px): шрифты чуть меньше, ничего не наезжает */
 @media (max-width: 370px) {
   .header-inner { gap: 9px; padding-left: 12px; padding-right: 12px; }
-  .header-link { font-size: 10.5px; top: 4px; }
   .header-title { font-size: 16px; }
-  .header-subtitle { font-size: 11.5px; }
+  .header-link { font-size: 11.5px; }
 }
 @media (max-width: 330px) {
   .header-inner { gap: 7px; padding-left: 10px; padding-right: 10px; }
-  .header-link { font-size: 10px; }
   .header-title { font-size: 15px; }
+  .header-link { font-size: 11px; }
   .logo { width: 38px; height: 38px; }
 }
 
