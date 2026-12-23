@@ -18,7 +18,6 @@
   const CURRENT_KEY   = 'egais_current_order'; // clientId текущей заявки
   const ADMIN_SESSION = 'egais_admin_session'; // токен сессии админ-панели (только sessionStorage)
   const AI_CHAT_KEY   = 'egais_ai_chat';       // история чата ИИ-консультанта
-  const CLEAR_KEY     = 'egais_last_clear_at'; // когда последний раз чистили историю заявок
   const AI_CHAT_MAX   = 20;
 
   const NET_TIMEOUT = 12000;  // мс: ответ Apps Script
@@ -115,6 +114,11 @@
       aiConfigured = data.aiConfigured;
       updateAiStatus();
     }
+    if (typeof data.cloudUtmActive === 'boolean') {
+      cloudUtmActive = data.cloudUtmActive;
+      updateCloudStatus();
+      updateLiveCards();
+    }
   }
 
   /* =========================================================
@@ -153,6 +157,8 @@
   let offline = false;
   let telegramConfigured = null;
   let aiConfigured = null;
+  /* Статус «Облачного УТМ» с сервера: true — активен, false — не активен, null — нет связи */
+  let cloudUtmActive = null;
   let adminGranted = false;   // сессия подтверждена сервером в этой вкладке
 
   /* Видимый список: кэш сервера + ещё не отправленные локальные заявки */
@@ -269,12 +275,14 @@
 
       orders = Array.isArray(data.orders) ? data.orders : [];
       saveCache(orders);
+      if (typeof data.cloudUtmActive === 'boolean') cloudUtmActive = data.cloudUtmActive;
 
       const wasOffline = offline;
       offline = false;
       setSyncBar(wasOffline ? 'restored' : 'online');
     } catch (e) {
       offline = true;
+      cloudUtmActive = null;
       orders = localView();
       setSyncBar('offline');
     } finally {
@@ -348,6 +356,8 @@
       if (dot) dot.className = 'feature-dot' + (state ? ' is-' + state : ' is-idle');
       box.classList.toggle('is-ok', state === 'ok');
       box.classList.toggle('is-wait', state === 'wait');
+      box.classList.toggle('is-on', state === 'on');
+      box.classList.toggle('is-bad', state === 'bad');
     }
 
     if (bar) {
@@ -355,6 +365,8 @@
       bar.style.width = p + '%';
       bar.classList.toggle('is-ok', state === 'ok');
       bar.classList.toggle('is-wait', state === 'wait');
+      bar.classList.toggle('is-on', state === 'on');
+      bar.classList.toggle('is-bad', state === 'bad');
     }
   }
 
@@ -394,23 +406,13 @@
       setFeature('Status', 'Все заявки обработаны', 'ok', 100);
     }
 
-    /* 3) Защищённый канал — когда последний раз очищали историю */
-    let cleared = null;
-    try { cleared = localStorage.getItem(CLEAR_KEY); } catch (e) { cleared = null; }
-
-    if (!cleared) {
-      setFeature('Channel', 'История ещё не очищалась', 'idle', 0);
+    /* 3) Облачный УТМ — статус с сервера (cloudUtmActive) */
+    if (cloudUtmActive === true) {
+      setFeature('Cloud', 'Сервер активен · синхронизация в норме', 'on', 100);
+    } else if (cloudUtmActive === false) {
+      setFeature('Cloud', 'Сервер не активен · приём приостановлен', 'bad', 6);
     } else {
-      const cd = new Date(cleared);
-      if (isNaN(cd.getTime())) {
-        setFeature('Channel', 'История ещё не очищалась', 'idle', 0);
-      } else {
-        const days = Math.floor((Date.now() - cd.getTime()) / 86400000);
-        const text = days === 0
-          ? 'История очищена сегодня'
-          : 'История очищена ' + relTime(cleared);
-        setFeature('Channel', text + (offline ? ' · офлайн-копия' : ''), offline ? 'idle' : 'ok', Math.min(100, days * 4));
-      }
+      setFeature('Cloud', 'Нет связи с сервером', 'idle', 0);
     }
   }
 
@@ -428,8 +430,7 @@
   };
 
   const logoBtn        = $('logoBtn');
-  /* Бейджа в шапке больше нет — элемент может отсутствовать, все обращения защищены */
-  const badge          = $('adminBadge');
+  const badge          = $('adminBadge');   // бейджа в шапке нет — обращения защищены
   const btnHowItWorks  = $('btnHowItWorks');
   const btnMenu        = $('btnMenu');
   const btnStart       = $('btnStart');
@@ -495,11 +496,6 @@
 
   /* =========================================================
      11. БЕЙДЖ НОВЫХ ЗАЯВОК
-     ---------------------------------------------------------
-     Бейдж убран из шапки по просьбе: он дублировал карточку
-     «Контроль статуса» и прилипал к ссылке «Как это работает».
-     Функции оставлены, чтобы не менять остальную логику, но
-     первая же строка выходит, если элемента нет.
      ========================================================= */
   let lastBadgePending = 0;
 
@@ -545,10 +541,9 @@
   /* =========================================================
      12. ЭКРАН 2 — ФОРМА ЗАЯВКИ (кастомный список адресов)
      ========================================================= */
-  let selectedAddress = '';   // выбранный пункт списка ('' — ничего не выбрано)
+  let selectedAddress = '';
   let ddOpen = false;
 
-  /* Выбранный адрес: пункт списка целиком или ручной ввод для «Другое» */
   function currentAddress() {
     if (selectedAddress === MANUAL_VALUE) {
       return addressInput ? addressInput.value.trim() : '';
@@ -557,8 +552,6 @@
     return '';
   }
 
-  /* Кнопка «Отправить заявку» активна только после выбора адреса
-     (или при выборе «Другое» и вводе не короче 5 символов) */
   function updateSubmitState() {
     btnSubmit.disabled = currentAddress().length < 5;
   }
@@ -640,8 +633,8 @@
   }
 
   /* ---------- Тап по касанию с защитой от двойного срабатывания ---------- */
-  const TAP_DELAY = 350;   // мс: страховка, если WebView не прислал pointerup
-  const TAP_MOVE  = 10;    // px: сдвиг пальца — это скролл, а не тап
+  const TAP_DELAY = 350;
+  const TAP_MOVE  = 10;
 
   function bindTap(el, handler) {
     if (!el || el.dataset.tapBound) return;
@@ -706,9 +699,8 @@
       if (!moved) fire(e);
     }, { passive: true });
 
-    /* Последний запасной путь: мышь, клавиатура, обычный браузер */
     el.addEventListener('click', function (e) {
-      if (Date.now() - lastTapAt < 600) return;   // уже обработано касанием
+      if (Date.now() - lastTapAt < 600) return;
       handler(e);
     });
   }
@@ -729,7 +721,6 @@
     });
   }
 
-  /* Клик или касание вне списка — закрыть */
   document.addEventListener('click', function (e) {
     if (!ddOpen) return;
     if (addrDd && !addrDd.contains(e.target)) closeDd();
@@ -894,21 +885,18 @@
     document.body.style.overflow = '';
   }
 
-  /* «ЕГАИС-Гид» и «Техническая поддержка» теперь в боковом меню:
-     перед открытием окна меню закрывается. */
   if (btnSupport) btnSupport.addEventListener('click', function () { closeDrawer(); openModal('supportModal'); });
   if (btnSupportBack) btnSupportBack.addEventListener('click', function () { showScreen('home'); });
   if (btnAiChat) btnAiChat.addEventListener('click', function () { closeDrawer(); openModal('aiModal'); });
   if (btnHowItWorks) btnHowItWorks.addEventListener('click', function () { openModal('howModal'); });
 
-  /* Закрытие по клику на фон и по кнопкам с data-close */
   document.addEventListener('click', function (e) {
     const el = e.target.closest('[data-close]');
     if (el) closeModal(el.getAttribute('data-close'));
   });
 
   /* =========================================================
-     14.1 БОКОВОЕ МЕНЮ (drawer) И РАЗДЕЛЫ «ДОКУМЕНТООБОРОТ» / «ТАРИФЫ»
+     14.1 БОКОВОЕ МЕНЮ (drawer) И РАЗДЕЛЫ
      ========================================================= */
   function openDrawer() {
     if (!drawer) return;
@@ -926,13 +914,11 @@
 
   if (btnMenu) btnMenu.addEventListener('click', openDrawer);
 
-  /* Закрытие по фону и по кнопкам с data-drawer-close */
   document.addEventListener('click', function (e) {
     const el = e.target.closest('[data-drawer-close]');
     if (el) closeDrawer();
   });
 
-  /* Раскрывающийся раздел «Документооборот» */
   if (ddDocsToggle) {
     ddDocsToggle.addEventListener('click', function () {
       const open = ddDocsToggle.getAttribute('aria-expanded') === 'true';
@@ -955,7 +941,7 @@
     });
   }
 
-  /* Закрытие по Esc: сначала боковое меню, потом список адресов, потом модальные окна */
+  /* Esc: сначала меню, потом список адресов, потом модальные окна */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
 
@@ -1112,7 +1098,6 @@
     else sessionStorage.removeItem(ADMIN_SESSION);
   }
 
-  /* Вызов действия админки с токеном сессии */
   async function adminApi(action, payload, timeoutMs) {
     const body = Object.assign({ action: action, session: getToken() }, payload || {});
     const res = await apiPost(body, timeoutMs);
@@ -1147,10 +1132,12 @@
     buildAdminMsg();
     buildTelegramBlock();
     buildAiBlock();
+    buildCloudBlock();
     buildPwdBlock();
     renderAdmin();
     updateTelegramStatus();
     updateAiStatus();
+    updateCloudStatus();
   }
 
   let adminMsgEl = null;
@@ -1207,7 +1194,9 @@
     if (res && res.ok && res.token) {
       setToken(res.token);
       adminPassword.value = '';
+      if (typeof res.cloudUtmActive === 'boolean') cloudUtmActive = res.cloudUtmActive;
       showAdminPanel();
+      updateLiveCards();
       if (DB_URL) syncOrders();
     } else {
       adminPassword.value = '';
@@ -1299,8 +1288,6 @@
       saveCache([]);
       saveOutbox([]);
       localStorage.removeItem(CURRENT_KEY);
-      /* Запоминаем время очистки — его показывает карточка «Защищённый канал» */
-      try { localStorage.setItem(CLEAR_KEY, new Date().toISOString()); } catch (e) {}
       setAdminMsg('Список заявок очищен.', 'ok');
     } else {
       setAdminMsg('Не удалось очистить: ' + ((res && res.error) || 'ошибка'), 'err');
@@ -1312,10 +1299,11 @@
   });
 
   /* =========================================================
-     16. БЛОКИ АДМИН-ПАНЕЛИ: Telegram, ИИ, пароль, выход
+     16. БЛОКИ АДМИН-ПАНЕЛИ: Telegram, ИИ, Облачный УТМ, пароль
      ========================================================= */
   let tgUi = null;
   let aiUi = null;
+  let cloudUi = null;
   let pwdUi = null;
 
   function buildTelegramBlock() {
@@ -1406,6 +1394,90 @@
     aiUi.test.addEventListener('click', onAiTest);
     updateAiStatus();
     return aiUi;
+  }
+
+  /* Блок «Облачный УТМ»: переключатель «Активен / Не активен» */
+  function buildCloudBlock() {
+    if (cloudUi || !btnClearAll || !adminPanel) return cloudUi;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'cloudCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Облачный УТМ</div>' +
+          '<div class="tg-sub">Статус на главной странице</div>' +
+        '</div>' +
+        '<span class="tg-pill" id="cloudStatus">Проверяем…</span>' +
+      '</div>' +
+      '<div class="seg" role="group" aria-label="Статус облачного УТМ">' +
+        '<button type="button" class="seg-btn" id="cloudOn" aria-pressed="false">Активен</button>' +
+        '<button type="button" class="seg-btn" id="cloudOff" aria-pressed="false">Не активен</button>' +
+      '</div>' +
+      '<p class="field-hint">При «Не активен» карточка на главной станет красной, а приём накладных будет приостановлен.</p>' +
+      '<p class="refresh-note" id="cloudNote" aria-live="polite"></p>';
+
+    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+
+    cloudUi = {
+      status: card.querySelector('#cloudStatus'),
+      on:     card.querySelector('#cloudOn'),
+      off:    card.querySelector('#cloudOff'),
+      note:   card.querySelector('#cloudNote')
+    };
+
+    cloudUi.on.addEventListener('click', function () { setCloudUtm(true); });
+    cloudUi.off.addEventListener('click', function () { setCloudUtm(false); });
+
+    updateCloudStatus();
+    return cloudUi;
+  }
+
+  async function setCloudUtm(active) {
+    if (!cloudUi) return;
+    if (cloudUtmActive === active) { setNote(cloudUi.note, ''); return; }
+
+    cloudUi.on.disabled = true;
+    cloudUi.off.disabled = true;
+    setNote(cloudUi.note, '');
+
+    const res = await adminApi('saveCloudUtmStatus', { active: active });
+
+    cloudUi.on.disabled = false;
+    cloudUi.off.disabled = false;
+
+    if (res && res.ok) {
+      cloudUtmActive = (typeof res.cloudUtmActive === 'boolean') ? res.cloudUtmActive : active;
+      setNote(cloudUi.note, 'Сохранено', 'ok');
+    } else {
+      setNote(cloudUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+
+    updateCloudStatus();
+    updateLiveCards();
+  }
+
+  function updateCloudStatus() {
+    if (!cloudUi) return;
+
+    const pill = cloudUi.status;
+    if (cloudUtmActive === true) {
+      pill.textContent = 'Активен';
+      pill.classList.add('pill-ok');
+      pill.classList.remove('pill-bad');
+    } else if (cloudUtmActive === false) {
+      pill.textContent = 'Не активен';
+      pill.classList.remove('pill-ok');
+      pill.classList.add('pill-bad');
+    } else {
+      pill.textContent = 'Нет связи';
+      pill.classList.remove('pill-ok');
+      pill.classList.remove('pill-bad');
+    }
+
+    cloudUi.on.setAttribute('aria-pressed', cloudUtmActive === true ? 'true' : 'false');
+    cloudUi.off.setAttribute('aria-pressed', cloudUtmActive === false ? 'true' : 'false');
   }
 
   /* Смена пароля и выход из админ-панели */
@@ -1614,6 +1686,7 @@
   window.addEventListener('online', function () { if (DB_URL) syncOrders(); });
   window.addEventListener('offline', function () {
     offline = true;
+    cloudUtmActive = null;
     setSyncBar('offline');
     updateLiveCards();
   });
@@ -1624,14 +1697,12 @@
     refreshAll();
   });
 
-  /* Возврат на вкладку — освежаем данные и карточки */
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) return;
     updateLiveCards();
     if (DB_URL) syncOrders();
   });
 
-  /* Раз в 30 секунд обновляем карточки; синхронизация — по своему таймеру */
   setInterval(function () {
     if (!document.hidden) updateLiveCards();
   }, CARDS_EVERY);
