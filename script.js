@@ -431,6 +431,7 @@
   /* Бейджа в шапке больше нет — элемент может отсутствовать, все обращения защищены */
   const badge          = $('adminBadge');
   const btnHowItWorks  = $('btnHowItWorks');
+  const btnMenu        = $('btnMenu');
   const btnStart       = $('btnStart');
   const btnSupport     = $('btnSupport');
   const btnSupportBack = $('btnSupportBack');
@@ -470,6 +471,13 @@
   const statAll        = $('statAll');
   const statPending    = $('statPending');
   const statAccepted   = $('statAccepted');
+
+  /* Боковое меню и разделы «Документооборот» / «Тарифы» */
+  const drawer         = $('drawer');
+  const ddDocsToggle   = $('ddDocsToggle');
+  const ddDocsSub      = $('ddDocsSub');
+  const btnInvoices    = $('btnInvoices');
+  const btnTariffs     = $('btnTariffs');
 
   let currentScreen = 'home';
 
@@ -536,15 +544,6 @@
 
   /* =========================================================
      12. ЭКРАН 2 — ФОРМА ЗАЯВКИ (кастомный список адресов)
-     ---------------------------------------------------------
-     Вместо системного <select> (на Android он открывается серым
-     меню с радиокнопками) — свой список: белый фон, мелкий тёмный
-     текст. Закрывается по выбору пункта, клику вне и по Esc.
-
-     Касания: в Telegram WebView (Android) click по пунктам списка
-     часто не доходит, поэтому тап обрабатывается по pointerdown /
-     pointerup и touchstart / touchend, а click остаётся запасным
-     путём для мыши и клавиатуры.
      ========================================================= */
   let selectedAddress = '';   // выбранный пункт списка ('' — ничего не выбрано)
   let ddOpen = false;
@@ -906,9 +905,62 @@
     if (el) closeModal(el.getAttribute('data-close'));
   });
 
-  /* Закрытие по Esc: сначала список адресов, потом модальные окна */
+  /* =========================================================
+     14.1 БОКОВОЕ МЕНЮ (drawer) И РАЗДЕЛЫ «ДОКУМЕНТООБОРОТ» / «ТАРИФЫ»
+     ========================================================= */
+  function openDrawer() {
+    if (!drawer) return;
+    drawer.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    if (btnMenu) btnMenu.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeDrawer() {
+    if (!drawer) return;
+    drawer.classList.add('hidden');
+    document.body.style.overflow = '';
+    if (btnMenu) btnMenu.setAttribute('aria-expanded', 'false');
+  }
+
+  if (btnMenu) btnMenu.addEventListener('click', openDrawer);
+
+  /* Закрытие по фону и по кнопкам с data-drawer-close */
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest('[data-drawer-close]');
+    if (el) closeDrawer();
+  });
+
+  /* Раскрывающийся раздел «Документооборот» */
+  if (ddDocsToggle) {
+    ddDocsToggle.addEventListener('click', function () {
+      const open = ddDocsToggle.getAttribute('aria-expanded') === 'true';
+      ddDocsToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+      if (ddDocsSub) ddDocsSub.classList.toggle('hidden', open);
+    });
+  }
+
+  if (btnInvoices) {
+    btnInvoices.addEventListener('click', function () {
+      closeDrawer();
+      openModal('invoicesModal');
+    });
+  }
+
+  if (btnTariffs) {
+    btnTariffs.addEventListener('click', function () {
+      closeDrawer();
+      openModal('tariffsModal');
+    });
+  }
+
+  /* Закрытие по Esc: сначала боковое меню, потом список адресов, потом модальные окна */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+
+    if (drawer && !drawer.classList.contains('hidden')) {
+      closeDrawer();
+      return;
+    }
 
     if (ddOpen) {
       closeDd();
@@ -919,6 +971,8 @@
     closeModal('aiModal');
     closeModal('supportModal');
     closeModal('howModal');
+    closeModal('invoicesModal');
+    closeModal('tariffsModal');
   });
 
   /* --- чат ИИ-консультанта --- */
