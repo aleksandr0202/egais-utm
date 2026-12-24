@@ -16,7 +16,7 @@
  *   BOT_TOKEN, CHAT_ID, AI_KEY — в ScriptProperties, наружу не отдаются.
  *
  * API:
- *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured, cloudUtmActive, maintenanceMode }
+ *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured, cloudUtmActive, maintenanceMode, darkTheme }
  *   POST /exec  { action: 'createOrder', address, clientId, createdAt }
  *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }   — публичный
  *   POST /exec  { action: 'adminLogin', password }                       — вход
@@ -30,6 +30,7 @@
  *   POST /exec  { action: 'testAi', session }
  *   POST /exec  { action: 'saveCloudUtmStatus', session, active: true|false }
  *   POST /exec  { action: 'saveMaintenanceMode', session, enabled: true|false }
+ *   POST /exec  { action: 'saveDarkTheme', session, enabled: true|false }
  *   POST /exec  { action: 'changePassword', session, oldPassword, newPassword }
  */
 
@@ -51,6 +52,9 @@ var PROP_CLOUD_UTM = 'CLOUD_UTM_ACTIVE';
 /* Шуточный режим «Ведутся технические работы»: 'false' по умолчанию.
    Отдельная настройка, с «Облачным УТМ» не связана. */
 var PROP_MAINTENANCE = 'MAINTENANCE_MODE';
+
+/* Глобальная тёмная тема для всех пользователей: 'false' по умолчанию. */
+var PROP_DARK = 'DARK_THEME';
 
 var PROP_PWD_HASH = 'ADMIN_PASSWORD_HASH';
 var PWD_SALT = 'egais-utm-2026';
@@ -84,7 +88,8 @@ function doGet() {
     telegramConfigured: isTelegramConfigured_(),
     aiConfigured: isAiConfigured_(),
     cloudUtmActive: isCloudUtmActive_(),
-    maintenanceMode: isMaintenanceMode_()
+    maintenanceMode: isMaintenanceMode_(),
+    darkTheme: isDarkTheme_()
   });
 }
 
@@ -125,6 +130,7 @@ function doPost(e) {
       if (action === 'testAi') return testAi_(data);
       if (action === 'saveCloudUtmStatus') return saveCloudUtmStatus_(data);
       if (action === 'saveMaintenanceMode') return saveMaintenanceMode_(data);
+      if (action === 'saveDarkTheme') return saveDarkTheme_(data);
       if (action === 'changePassword') return changePassword_(data);
       return jsonOut({ ok: false, error: 'Неизвестное действие: ' + action });
     }
@@ -168,7 +174,8 @@ function saveCloudUtmStatus_(data) {
   return jsonOut({
     ok: true,
     cloudUtmActive: isCloudUtmActive_(),
-    maintenanceMode: isMaintenanceMode_()
+    maintenanceMode: isMaintenanceMode_(),
+    darkTheme: isDarkTheme_()
   });
 }
 
@@ -188,6 +195,29 @@ function saveMaintenanceMode_(data) {
   props_().setProperty(PROP_MAINTENANCE, enabled ? 'true' : 'false');
   return jsonOut({
     ok: true,
+    maintenanceMode: isMaintenanceMode_(),
+    cloudUtmActive: isCloudUtmActive_(),
+    darkTheme: isDarkTheme_()
+  });
+}
+
+/** Глобальная тёмная тема: по умолчанию выключена. */
+function isDarkTheme_() {
+  var v = String(props_().getProperty(PROP_DARK) || '').trim().toLowerCase();
+  return v === 'true' || v === '1' || v === 'yes';
+}
+
+/**
+ * Включение/выключение глобальной тёмной темы из админ-панели.
+ * enabled: true — тёмная тема для всех, false — светлая.
+ * Вызывается только после проверки токена сессии (см. doPost).
+ */
+function saveDarkTheme_(data) {
+  var enabled = data.enabled === true || data.enabled === 'true';
+  props_().setProperty(PROP_DARK, enabled ? 'true' : 'false');
+  return jsonOut({
+    ok: true,
+    darkTheme: isDarkTheme_(),
     maintenanceMode: isMaintenanceMode_(),
     cloudUtmActive: isCloudUtmActive_()
   });
@@ -295,7 +325,8 @@ function adminLogin_(data) {
     token: token,
     expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
     cloudUtmActive: isCloudUtmActive_(),
-    maintenanceMode: isMaintenanceMode_()
+    maintenanceMode: isMaintenanceMode_(),
+    darkTheme: isDarkTheme_()
   });
 }
 
@@ -345,7 +376,7 @@ function createOrder_(data) {
       if (orders[i].clientId && orders[i].clientId === clientId) {
         return jsonOut({
           ok: true, order: orders[i], duplicate: true,
-          cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_()
+          cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_(), darkTheme: isDarkTheme_()
         });
       }
     }
@@ -374,7 +405,7 @@ function createOrder_(data) {
 
   return jsonOut({
     ok: true, order: order,
-    cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_()
+    cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_(), darkTheme: isDarkTheme_()
   });
 }
 
@@ -404,7 +435,8 @@ function acceptOrder_(data) {
     order: found,
     orders: readOrders(),
     cloudUtmActive: isCloudUtmActive_(),
-    maintenanceMode: isMaintenanceMode_()
+    maintenanceMode: isMaintenanceMode_(),
+    darkTheme: isDarkTheme_()
   });
 }
 
@@ -412,7 +444,7 @@ function clearOrders_() {
   writeOrders([]);
   return jsonOut({
     ok: true, orders: [],
-    cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_()
+    cloudUtmActive: isCloudUtmActive_(), maintenanceMode: isMaintenanceMode_(), darkTheme: isDarkTheme_()
   });
 }
 
