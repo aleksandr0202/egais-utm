@@ -225,9 +225,21 @@
         <div><span class="stat-num" id="statAccepted">0</span><span class="stat-label">принято</span></div>
       </div>
 
-      <div id="ordersList"></div>
+      <!-- Папка «Заявки»: сворачиваемая секция со счётчиком и стрелкой -->
+      <div class="card admin-acc" id="ordersAcc">
+        <button type="button" class="admin-acc-head" id="ordersAccToggle" aria-expanded="true" aria-controls="ordersAccBody">
+          <span class="admin-acc-title">Заявки</span>
+          <span class="admin-acc-count" id="ordersAccCount">0</span>
+          <span class="admin-acc-arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="admin-acc-body" id="ordersAccBody">
+          <div id="ordersList"></div>
+        </div>
+      </div>
 
-      <button type="button" class="btn btn-danger-ghost btn-block" id="btnClearAll">Очистить всё</button>
+      <button type="button" class="btn btn-danger-ghost btn-block" id="btnClearAll" style="margin-top:10px">Очистить историю</button>
     </div>
   </section>
 
