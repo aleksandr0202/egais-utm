@@ -249,6 +249,105 @@
 <div class="drawer hidden" id="drawer" role="dialog" aria-modal="true" aria-label="Меню сайта">
   <div class="drawer-backdrop" data-drawer-close></div>
   <aside class="drawer-panel">
+
+    <!-- Новогодний фон панели меню: встроенный SVG, без внешних картинок -->
+    <div class="drawer-bg" aria-hidden="true">
+      <svg viewBox="0 0 320 800" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="nySky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#08203f"/>
+            <stop offset="0.42" stop-color="#0e3463"/>
+            <stop offset="0.74" stop-color="#0a2a4e"/>
+            <stop offset="1" stop-color="#061830"/>
+          </linearGradient>
+          <radialGradient id="nyMoonGlow" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#cfe6ff" stop-opacity="0.55"/>
+            <stop offset="1" stop-color="#cfe6ff" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="nyTreeA" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#17775a"/>
+            <stop offset="1" stop-color="#05301f"/>
+          </linearGradient>
+          <linearGradient id="nyTreeB" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#0f5a45"/>
+            <stop offset="1" stop-color="#03241b"/>
+          </linearGradient>
+          <radialGradient id="nyBulbGlow" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stop-color="#fff6c2"/>
+            <stop offset="1" stop-color="#ffb700" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <rect width="320" height="800" fill="url(#nySky)"/>
+
+        <!-- луна и звёзды -->
+        <circle cx="250" cy="92" r="80" fill="url(#nyMoonGlow)"/>
+        <circle cx="250" cy="92" r="18" fill="#eaf4ff" opacity="0.92"/>
+        <circle cx="243" cy="86" r="3" fill="#cfe0f5" opacity="0.6"/>
+        <circle cx="257" cy="98" r="2.2" fill="#cfe0f5" opacity="0.5"/>
+        <g fill="#ffffff">
+          <circle cx="34" cy="52" r="1.5" opacity="0.8"/>
+          <circle cx="78" cy="30" r="1" opacity="0.6"/>
+          <circle cx="120" cy="66" r="1.6" opacity="0.75"/>
+          <circle cx="166" cy="40" r="1.1" opacity="0.55"/>
+          <circle cx="206" cy="72" r="1.3" opacity="0.7"/>
+          <circle cx="288" cy="42" r="1.4" opacity="0.65"/>
+          <circle cx="58" cy="110" r="1" opacity="0.5"/>
+          <circle cx="146" cy="118" r="1.3" opacity="0.6"/>
+          <circle cx="300" cy="150" r="1.2" opacity="0.55"/>
+          <circle cx="24" cy="176" r="1.1" opacity="0.5"/>
+        </g>
+
+        <!-- гирлянда -->
+        <path d="M-6 108 Q 60 168 150 132 T 326 122" fill="none" stroke="#9fd0ff" stroke-opacity="0.35" stroke-width="1.4"/>
+        <g class="ny-bulbs">
+          <circle cx="34" cy="135" r="10" fill="url(#nyBulbGlow)" opacity="0.9"/>
+          <circle cx="34" cy="135" r="3.4" fill="#ffe066"/>
+          <circle cx="92" cy="148" r="10" fill="url(#nyBulbGlow)" opacity="0.9"/>
+          <circle cx="92" cy="148" r="3.4" fill="#ff6b6b"/>
+          <circle cx="150" cy="132" r="10" fill="url(#nyBulbGlow)" opacity="0.9"/>
+          <circle cx="150" cy="132" r="3.4" fill="#7cf0d0"/>
+          <circle cx="210" cy="128" r="10" fill="url(#nyBulbGlow)" opacity="0.9"/>
+          <circle cx="210" cy="128" r="3.4" fill="#ffe066"/>
+          <circle cx="270" cy="128" r="10" fill="url(#nyBulbGlow)" opacity="0.9"/>
+          <circle cx="270" cy="128" r="3.4" fill="#9b7bff"/>
+        </g>
+
+        <!-- ёлки -->
+        <g>
+          <rect x="46" y="620" width="10" height="28" rx="3" fill="#3a2a1a"/>
+          <path d="M51 452 L86 520 L66 520 L100 590 L76 590 L108 662 L-6 662 L26 590 L2 590 L36 520 L16 520 Z" fill="url(#nyTreeA)"/>
+          <path d="M51 452 L57 462 L45 462 Z" fill="#ffe066"/>
+          <path d="M36 520 L51 500 L66 520 Z" fill="#dcecff" opacity="0.35"/>
+          <path d="M26 590 L51 560 L76 590 Z" fill="#dcecff" opacity="0.28"/>
+
+          <rect x="270" y="640" width="9" height="26" rx="3" fill="#3a2a1a"/>
+          <path d="M274 480 L304 540 L288 540 L316 602 L296 602 L326 666 L222 666 L252 602 L232 602 L260 540 L244 540 Z" fill="url(#nyTreeB)"/>
+          <path d="M274 480l5 9-10 0z" fill="#ffe066"/>
+          <path d="M260 540 L274 520 L288 540 Z" fill="#dcecff" opacity="0.3"/>
+          <path d="M252 602 L274 574 L296 602 Z" fill="#dcecff" opacity="0.24"/>
+
+          <rect x="160" y="596" width="8" height="24" rx="3" fill="#33241a"/>
+          <path d="M164 470 L190 524 L176 524 L198 572 L182 572 L206 620 L122 620 L146 572 L130 572 L152 524 L138 524 Z" fill="url(#nyTreeB)"/>
+          <path d="M164 470l4 8-8 0z" fill="#ffe066"/>
+        </g>
+
+        <!-- сугробы -->
+        <path d="M0 660 C 60 634, 120 668, 180 650 C 240 634, 282 664, 320 652 L320 800 L0 800 Z" fill="#0c2c50"/>
+        <path d="M0 706 C 70 682, 140 716, 210 698 C 260 686, 292 710, 320 704 L320 800 L0 800 Z" fill="#123c67"/>
+        <path d="M0 752 C 80 734, 160 764, 240 748 C 280 742, 300 756, 320 754 L320 800 L0 800 Z" fill="#1a4c7e" opacity="0.7"/>
+
+        <!-- снежинки -->
+        <g stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.2" stroke-linecap="round">
+          <g transform="translate(70 210)"><path d="M0-7V7M-6-3.5L6 3.5M-6 3.5L6-3.5"/></g>
+          <g transform="translate(230 250)"><path d="M0-9V9M-8-4.5L8 4.5M-8 4.5L8-4.5"/></g>
+          <g transform="translate(40 360)"><path d="M0-6V6M-5-3L5 3M-5 3L5-3"/></g>
+          <g transform="translate(280 420)"><path d="M0-7V7M-6-3.5L6 3.5M-6 3.5L6-3.5"/></g>
+          <g transform="translate(140 330)"><path d="M0-5V5M-4-2.5L4 2.5M-4 2.5L4-2.5"/></g>
+        </g>
+      </svg>
+    </div>
+
     <div class="drawer-head">
       <div class="drawer-title">Меню</div>
       <button type="button" class="modal-x" data-drawer-close aria-label="Закрыть меню">✕</button>
