@@ -95,26 +95,31 @@ button { font: inherit; }
   text-overflow: ellipsis;
 }
 
+/* «Как это работает» — приглушённая серая подпись под названием:
+   не спорит с «ЕГАИС Cloud», но остаётся кликабельной. */
 .header-link {
   align-self: flex-start;
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
-  color: rgba(255, 255, 255, .9);
-  font-size: 12.5px;
-  font-weight: 500;
+  color: rgba(214, 223, 235, .78);
+  font-size: 11.5px;
+  font-weight: 400;
   line-height: 1.2;
   letter-spacing: .1px;
   white-space: nowrap;
   cursor: pointer;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .16s ease, opacity .16s ease;
+}
+.header-link:hover {
+  color: rgba(255, 255, 255, .92);
   text-decoration: underline;
   text-underline-offset: 2px;
   text-decoration-thickness: 1px;
-  -webkit-tap-highlight-color: transparent;
-  transition: opacity .16s ease;
 }
-.header-link:hover { opacity: .8; }
 .header-link:active { opacity: .7; }
 .header-link:focus-visible {
   outline: 2px solid rgba(255, 255, 255, .85);
@@ -145,12 +150,12 @@ button { font: inherit; }
 @media (max-width: 370px) {
   .header-inner { gap: 9px; padding-left: 12px; padding-right: 12px; }
   .header-title { font-size: 16px; }
-  .header-link { font-size: 11.5px; }
+  .header-link { font-size: 10.5px; }
 }
 @media (max-width: 330px) {
   .header-inner { gap: 7px; padding-left: 10px; padding-right: 10px; }
   .header-title { font-size: 15px; }
-  .header-link { font-size: 11px; }
+  .header-link { font-size: 10px; }
   .logo { width: 38px; height: 38px; }
   .menu-btn { width: 40px; height: 40px; }
 }
