@@ -924,6 +924,48 @@ button { font: inherit; }
 .stat-num { display: block; font-size: 20px; font-weight: 700; color: var(--primary); }
 .stat-label { font-size: 12px; color: var(--muted); }
 
+/* Папка «Заявки»: сворачиваемая секция со счётчиком и стрелкой */
+.admin-acc { padding: 0; margin-bottom: 10px; overflow: hidden; }
+.admin-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.admin-acc-title { flex: 1 1 auto; min-width: 0; }
+.admin-acc-count {
+  flex: none;
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f1fb;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.admin-acc-arrow {
+  flex: none;
+  width: 18px; height: 18px;
+  display: grid; place-items: center;
+  color: var(--muted);
+  transition: transform .2s ease;
+}
+.admin-acc-head[aria-expanded="true"] .admin-acc-arrow { transform: rotate(180deg); }
+.admin-acc-body { padding: 0 12px 4px; border-top: 1px solid var(--border); }
+.admin-acc-body .order-card:first-child { margin-top: 10px; }
+
 .order-card { padding: 14px; margin-bottom: 10px; }
 .order-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .order-number { font-weight: 700; font-size: 14.5px; color: #22303e; }
@@ -936,17 +978,17 @@ button { font: inherit; }
 .order-done { font-size: 13px; font-weight: 600; color: var(--green); }
 .empty-state { text-align: center; color: var(--muted); font-size: 14px; padding: 22px 16px; margin-bottom: 10px; }
 
-/* Блоки настроек в админке (Telegram, ИИ, Облачный УТМ, техработы, пароль) */
+/* Блоки настроек в админке (Telegram, ИИ, Облачный УТМ, техработы, тема, пароль) */
 .tg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .tg-title { font-size: 15px; font-weight: 700; color: var(--primary); }
 .tg-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 .tg-pill { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #eef2f6; color: var(--muted); white-space: nowrap; }
 .tg-pill.pill-ok { background: var(--green-bg); color: var(--green); }
 .tg-pill.pill-bad { background: var(--red-bg); color: var(--red); }
-#tgCard, #aiCard, #pwdCard, #cloudCard, #maintCard { margin-bottom: 10px; }
+#tgCard, #aiCard, #pwdCard, #cloudCard, #maintCard, #darkCard { margin-bottom: 10px; }
 #tgCard .btn + .btn, #aiCard .btn + .btn, #pwdCard .btn + .btn, #cloudCard .btn + .btn { margin-top: 10px; }
 
-/* Сегментный переключатель «Активен / Не активен» */
+/* Сегментный переключатель «Активен / Не активен» (оставлен для совместимости) */
 .seg {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -976,7 +1018,7 @@ button { font: inherit; }
 }
 .seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- Переключатель-ползунок «Технические работы» ---------- */
+/* ---------- Переключатель-ползунок (техработы, облачный УТМ, тема) ---------- */
 .toggle {
   display: flex;
   align-items: center;
@@ -1110,11 +1152,161 @@ button { font: inherit; }
   padding-bottom: calc(18px + env(safe-area-inset-bottom));
 }
 
+/* =========================================================
+   ТЁМНАЯ ТЕМА (глобальная, включается из админки)
+   Класс body.theme-dark ставится по флагу darkTheme с сервера
+   (кэш в localStorage — чтобы не было мигания при загрузке).
+   Шапка остаётся синей, синие кнопки — как есть.
+   ========================================================= */
+body.theme-dark {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #334155;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 6px 18px rgba(0, 0, 0, .35);
+  --green: #4ade80;
+  --green-bg: #12352a;
+  --amber: #fbbf24;
+  --amber-bg: #3a2c10;
+  --amber-border: #6b5316;
+  --red: #f87171;
+  --red-bg: #3b1a1a;
+  background: #0f172a;
+  color: var(--text);
+}
+
+/* Каркас и заголовки */
+body.theme-dark .card,
+body.theme-dark .modal-card,
+body.theme-dark .drawer-panel { background: var(--card); border-color: var(--border); }
+body.theme-dark .hero-icon { background: #17304f; color: #7cb8ff; }
+body.theme-dark .hero-title,
+body.theme-dark .screen-title,
+body.theme-dark .modal-title,
+body.theme-dark .tg-title,
+body.theme-dark .drawer-title,
+body.theme-dark .tariff-name,
+body.theme-dark .how-sub,
+body.theme-dark .support-lead-title,
+body.theme-dark .stat-num,
+body.theme-dark .admin-acc-head { color: #8ec5ff; }
+body.theme-dark .hero-text,
+body.theme-dark .feature-text,
+body.theme-dark .field-hint,
+body.theme-dark .refresh-note,
+body.theme-dark .modal-sub,
+body.theme-dark .tg-sub,
+body.theme-dark .doc-desc,
+body.theme-dark .tariff-desc,
+body.theme-dark .tariff-note,
+body.theme-dark .stat-label,
+body.theme-dark .app-footer,
+body.theme-dark .support-hint,
+body.theme-dark .chat-hint,
+body.theme-dark .detail-row dt,
+body.theme-dark .order-date { color: var(--muted); }
+
+/* Подписи и текст */
+body.theme-dark .field-label,
+body.theme-dark .feature-title,
+body.theme-dark .detail-row dd,
+body.theme-dark .order-number,
+body.theme-dark .order-address,
+body.theme-dark .doc-name,
+body.theme-dark .tariff-price,
+body.theme-dark .tariff-list li,
+body.theme-dark .maint-sub,
+body.theme-dark .maint-quotes li,
+body.theme-dark .how-body,
+body.theme-dark .support-lead-text,
+body.theme-dark .status-sub,
+body.theme-dark .toggle-label,
+body.theme-dark .seg-btn { color: var(--text); }
+
+/* Поля ввода, списки и переключатели */
+body.theme-dark .field,
+body.theme-dark .dd-field,
+body.theme-dark .chat-input {
+  background: #0f172a;
+  color: var(--text);
+  border-color: #334155;
+}
+body.theme-dark .field::placeholder,
+body.theme-dark .dd-field.is-placeholder .dd-value { color: #7e8ea3; }
+body.theme-dark .dd-list { background: #ffffff; border-color: var(--border); }
+body.theme-dark .dd-arrow { color: #cbd5e1; }
+body.theme-dark .manual-wrap .field { background: #0f172a; }
+
+/* Модалки: шапка, крестик, тело */
+body.theme-dark .modal-head { background: var(--card); border-bottom-color: var(--border); }
+body.theme-dark .modal-x { background: #0f172a; color: #cbd5e1; border-color: var(--border); }
+body.theme-dark .modal-backdrop,
+body.theme-dark .drawer-backdrop { background: rgba(2, 6, 23, .74); }
+body.theme-dark .how-lead { background: #16243a; border-color: #2b4466; color: #d7e3f2; }
+body.theme-dark .support-lead { background: #16243a; }
+
+/* Меню и подпункты */
+body.theme-dark .drawer-item,
+body.theme-dark .drawer-toggle { background: transparent; color: var(--text); }
+body.theme-dark .drawer-item:hover,
+body.theme-dark .drawer-toggle:hover { background: #26364d; color: #fff; }
+body.theme-dark .drawer-group { border-bottom-color: var(--border); }
+body.theme-dark .drawer-sub { background: #172033; border-top-color: var(--border); }
+body.theme-dark .drawer-subitem { color: #8ec5ff; }
+body.theme-dark .drawer-subitem:hover { background: #223148; }
+
+/* Документооборот и тарифы */
+body.theme-dark .doc-item { background: #172033; border-color: var(--border); box-shadow: none; }
+body.theme-dark .doc-soon { background: #1b3350; color: #8ec5ff; }
+body.theme-dark .tariff-card { background: #172033; border-color: var(--border); }
+body.theme-dark .tariff-card.is-popular { border-color: #3b6ea8; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
+body.theme-dark .tariff-badge { background: #1b3350; color: #8ec5ff; }
+body.theme-dark .tariff-price span { color: var(--muted); }
+
+/* Чат ЕГАИС-Гида */
+body.theme-dark .chat-scroll { background: #0f172a; }
+body.theme-dark .bubble-ai { background: #1e293b; border-color: var(--border); color: var(--text); }
+body.theme-dark .bubble-error { background: #3b1a1a; border-color: #7f2f2f; color: #fca5a5; }
+body.theme-dark .chip { background: #17304f; border-color: #2b4466; color: #8ec5ff; }
+body.theme-dark .chip:active { background: #1e3f66; }
+body.theme-dark .typing { color: var(--muted); }
+
+/* Документ «Как это работает», техработы */
+body.theme-dark .maint-art { background: #16243a; border-color: #2b4466; }
+body.theme-dark .maint-quotes li { background: #172033; border-color: var(--border); }
+body.theme-dark .maint-working { color: #8ec5ff; }
+
+/* Статусы, плашки, админка */
+body.theme-dark .status-banner.is-accepted { border-color: #235c40; }
+body.theme-dark .pill-wait, body.theme-dark .tg-pill { background: #1b3350; color: #8ec5ff; }
+body.theme-dark .pill-bad { background: #3b1a1a; color: #fca5a5; }
+body.theme-dark .tg-pill.pill-ok { background: #12352a; color: #4ade80; }
+body.theme-dark .tg-pill.pill-bad { background: #3b1a1a; color: #f87171; }
+body.theme-dark .admin-acc-count { background: #1b3350; color: #8ec5ff; }
+body.theme-dark .admin-acc-body { border-top-color: var(--border); }
+body.theme-dark .order-card { background: #172033; border-color: var(--border); }
+body.theme-dark .empty-state { color: var(--muted); }
+body.theme-dark .seg-btn { background: #0f172a; border-color: var(--border); }
+body.theme-dark .seg-btn[aria-pressed="true"] { background: var(--primary); color: #fff; border-color: var(--primary); }
+body.theme-dark .toggle-track { background: #475569; }
+body.theme-dark .toggle.is-on .toggle-track { background: #22a35a; }
+body.theme-dark .toggle-label { color: #cbd5e1; }
+body.theme-dark .toggle.is-on .toggle-label { color: #4ade80; }
+body.theme-dark .feature-progress { background: #26364d; }
+body.theme-dark .btn-ghost { color: #9ccbff; border-color: #2b4466; }
+body.theme-dark .btn-ghost:hover { background: #1b3350; }
+body.theme-dark .btn-primary:disabled { background: #334155; color: #94a3b8; }
+body.theme-dark .btn-danger-ghost { color: #f87171; border-color: #7f2f2f; }
+body.theme-dark .btn-danger-ghost:hover { background: #3b1a1a; }
+body.theme-dark .field:focus { background: #0f172a; box-shadow: 0 0 0 3px rgba(30, 136, 229, .25); }
+
 @media (prefers-reduced-motion: reduce) {
   .screen.is-active, .modal-backdrop, .modal-card, .bubble, .drawer-panel, .drawer-backdrop { animation: none; }
   .feature-dot.is-on, .feature-dot.is-bad { animation: none; }
   .maint-working, .maint-sway, .maint-bubble, .maint-steam { animation: none; }
   .btn, .logo, .back-btn, .field, .chip, .modal-x, .dd-field, .dd-arrow,
   .feature-dot, .feature-progress-fill, .header-link, .menu-btn,
-  .drawer-item, .drawer-toggle, .drawer-subitem, .drawer-chevron, .seg-btn, .toggle-track, .toggle-knob { transition: none; }
+  .drawer-item, .drawer-toggle, .drawer-subitem, .drawer-chevron, .seg-btn,
+  .toggle-track, .toggle-knob, .admin-acc-arrow { transition: none; }
 }
