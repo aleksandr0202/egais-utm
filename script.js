@@ -20,6 +20,8 @@
   const AI_CHAT_KEY   = 'egais_ai_chat';       // история чата ИИ-консультанта
   const AI_CHAT_MAX   = 20;
   const DARK_KEY      = 'egais_dark_theme';    // кэш тёмной темы (глобальный флаг с сервера)
+  const MAINT_KEY     = 'egais_maintenance_mode'; // кэш режима «Ведутся технические работы»
+  const CLOUD_KEY     = 'egais_cloud_utm_active'; // кэш статуса «Облачный УТМ»
 
   const NET_TIMEOUT = 12000;  // мс: ответ Apps Script
   const AI_TIMEOUT  = 60000;  // мс: ответ ИИ через Apps Script
@@ -118,6 +120,21 @@
     if (meta) meta.setAttribute('content', dark ? '#0f172a' : '#0a4b8c');
   }
 
+  /* ---------- Кэш булевых флагов сервера (офлайн) ---------- */
+  function readFlag(key) {
+    try {
+      const v = localStorage.getItem(key);
+      if (v === 'true') return true;
+      if (v === 'false') return false;
+    } catch (e) {}
+    return null;
+  }
+
+  function writeFlag(key, val) {
+    if (typeof val !== 'boolean') return;
+    try { localStorage.setItem(key, val ? 'true' : 'false'); } catch (e) {}
+  }
+
   function applyFlags(data) {
     if (!data) return;
     if (typeof data.telegramConfigured === 'boolean') {
@@ -130,11 +147,13 @@
     }
     if (typeof data.cloudUtmActive === 'boolean') {
       cloudUtmActive = data.cloudUtmActive;
+      writeFlag(CLOUD_KEY, cloudUtmActive);
       updateCloudStatus();
       updateLiveCards();
     }
     if (typeof data.maintenanceMode === 'boolean') {
       maintenanceMode = data.maintenanceMode;
+      writeFlag(MAINT_KEY, maintenanceMode);
       updateMaintStatus();
     }
     if (typeof data.darkTheme === 'boolean') {
@@ -180,10 +199,12 @@
   let offline = false;
   let telegramConfigured = null;
   let aiConfigured = null;
-  /* Статус «Облачного УТМ» с сервера: true — активен, false — не активен, null — нет связи */
-  let cloudUtmActive = null;
-  /* Шуточный режим «Ведутся технические работы»: true — включён, false — выключен, null — неизвестно */
-  let maintenanceMode = null;
+  /* Статус «Облачного УТМ» с сервера: true — активен, false — не активен, null — нет связи.
+     Значение кэшируется в localStorage (CLOUD_KEY) и используется при офлайне. */
+  let cloudUtmActive = readFlag(CLOUD_KEY);
+  /* Шуточный режим «Ведутся технические работы»: true — включён, false — выключен, null — неизвестно.
+     Значение кэшируется в localStorage (MAINT_KEY): при офлайне берём из кэша, а не сбрасываем. */
+  let maintenanceMode = readFlag(MAINT_KEY);
   /* Глобальная тёмная тема: true — включена, false — выключена, null — ещё не спрашивали */
   let darkTheme = null;
   let adminGranted = false;   // сессия подтверждена сервером в этой вкладке
@@ -302,8 +323,15 @@
 
       orders = Array.isArray(data.orders) ? data.orders : [];
       saveCache(orders);
-      if (typeof data.cloudUtmActive === 'boolean') cloudUtmActive = data.cloudUtmActive;
-      if (typeof data.maintenanceMode === 'boolean') maintenanceMode = data.maintenanceMode;
+
+      if (typeof data.cloudUtmActive === 'boolean') {
+        cloudUtmActive = data.cloudUtmActive;
+        writeFlag(CLOUD_KEY, cloudUtmActive);
+      }
+      if (typeof data.maintenanceMode === 'boolean') {
+        maintenanceMode = data.maintenanceMode;
+        writeFlag(MAINT_KEY, maintenanceMode);
+      }
       if (typeof data.darkTheme === 'boolean') { darkTheme = data.darkTheme; applyTheme(darkTheme); }
 
       const wasOffline = offline;
@@ -311,8 +339,9 @@
       setSyncBar(wasOffline ? 'restored' : 'online');
     } catch (e) {
       offline = true;
-      cloudUtmActive = null;
-      maintenanceMode = null;
+      /* Офлайн: берём последние известные значения из кэша, а не сбрасываем в null/false */
+      cloudUtmActive = readFlag(CLOUD_KEY);
+      maintenanceMode = readFlag(MAINT_KEY);
       orders = localView();
       setSyncBar('offline');
     } finally {
@@ -439,7 +468,7 @@
       setFeature('Status', 'Все заявки обработаны', 'ok', 100);
     }
 
-    /* 3) Облачный УТМ — статус с сервера (cloudUtmActive) */
+    /* 3) Облачный УТМ — статус с сервера (cloudUtmActive), при офлайне — из кэша */
     if (cloudUtmActive === true) {
       setFeature('Cloud', 'Сервер активен · синхронизация в норме', 'on', 100);
     } else if (cloudUtmActive === false) {
@@ -778,7 +807,8 @@
     setTimeout(function () { if (addrField) addrField.focus(); }, 220);
   }
 
-  /* Кнопка «Принять накладные»: при включённом режиме техработ — шуточное окно */
+  /* Кнопка «Принять накладные»: при включённом режиме техработ — шуточное окно.
+     maintenanceMode берётся из сети или из кэша localStorage — офлайн не открывает форму. */
   btnStart.addEventListener('click', function () {
     if (maintenanceMode === true) openModal('maintModal');
     else openForm();
@@ -938,19 +968,29 @@
     if (el) closeModal(el.getAttribute('data-close'));
   });
 
-  /* Кнопка «Проверить снова» в шуточном окне техработ */
+  /* Кнопка «Проверить снова» в шуточном окне техработ.
+     Сначала спрашиваем сервер; если связи нет — используем кэш localStorage. */
   const maintAgain = $('maintAgain');
   if (maintAgain) {
     maintAgain.addEventListener('click', async function () {
-      setNote($('maintNote'), '');
+      const note = $('maintNote');
+      setNote(note, '');
+
       if (DB_URL) await syncOrders();
+
       if (maintenanceMode === false) {
         closeModal('maintModal');
         openForm();
+      } else if (offline) {
+        if (maintenanceMode === true) {
+          setNote(note, 'Нет связи с сервером. Показано последнее известное состояние: работы ещё идут.', 'err');
+        } else {
+          setNote(note, 'Нет связи с сервером. Попробуйте ещё раз чуть позже.', 'err');
+        }
       } else if (maintenanceMode === null) {
-        setNote($('maintNote'), 'Нет связи с сервером. Попробуйте ещё раз чуть позже.', 'err');
+        setNote(note, 'Нет связи с сервером. Попробуйте ещё раз чуть позже.', 'err');
       } else {
-        setNote($('maintNote'), 'Всё ещё идут работы. Подождите немного.', 'err');
+        setNote(note, 'Всё ещё идут работы. Подождите немного.', 'err');
       }
     });
   }
@@ -1266,8 +1306,8 @@
     if (res && res.ok && res.token) {
       setToken(res.token);
       adminPassword.value = '';
-      if (typeof res.cloudUtmActive === 'boolean') cloudUtmActive = res.cloudUtmActive;
-      if (typeof res.maintenanceMode === 'boolean') maintenanceMode = res.maintenanceMode;
+      if (typeof res.cloudUtmActive === 'boolean') { cloudUtmActive = res.cloudUtmActive; writeFlag(CLOUD_KEY, cloudUtmActive); }
+      if (typeof res.maintenanceMode === 'boolean') { maintenanceMode = res.maintenanceMode; writeFlag(MAINT_KEY, maintenanceMode); }
       if (typeof res.darkTheme === 'boolean') { darkTheme = res.darkTheme; applyTheme(darkTheme); }
       showAdminPanel();
       updateLiveCards();
@@ -1529,6 +1569,7 @@
 
     if (res && res.ok) {
       cloudUtmActive = (typeof res.cloudUtmActive === 'boolean') ? res.cloudUtmActive : !!active;
+      writeFlag(CLOUD_KEY, cloudUtmActive);
       setNote(cloudUi.note, 'Сохранено', 'ok');
     } else {
       setNote(cloudUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
@@ -1611,6 +1652,7 @@
 
     if (res && res.ok) {
       maintenanceMode = (typeof res.maintenanceMode === 'boolean') ? res.maintenanceMode : !!on;
+      writeFlag(MAINT_KEY, maintenanceMode);
       setNote(maintUi.note, 'Сохранено', 'ok');
     } else {
       setNote(maintUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
@@ -1905,8 +1947,9 @@
   window.addEventListener('online', function () { if (DB_URL) syncOrders(); });
   window.addEventListener('offline', function () {
     offline = true;
-    cloudUtmActive = null;
-    maintenanceMode = null;
+    /* Офлайн: берём последние известные значения из кэша, а не сбрасываем */
+    cloudUtmActive = readFlag(CLOUD_KEY);
+    maintenanceMode = readFlag(MAINT_KEY);
     setSyncBar('offline');
     updateCloudStatus();
     updateMaintStatus();
@@ -1933,13 +1976,17 @@
      19. СТАРТ
      ========================================================= */
   async function init() {
-    /* Тема из кэша — сразу, чтобы не было мигания до ответа сервера */
+    /* Тема и флаги из кэша — сразу, чтобы не было мигания до ответа сервера */
     applyTheme(cachedDarkTheme());
+    cloudUtmActive = readFlag(CLOUD_KEY);
+    maintenanceMode = readFlag(MAINT_KEY);
 
     orders = loadCache();
     loadChat();
     updateBadge();
     updateLiveCards();
+    updateCloudStatus();
+    updateMaintStatus();
 
     const saved = currentOrder();
     if (saved) renderStatus(saved);
