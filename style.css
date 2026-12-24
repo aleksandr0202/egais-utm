@@ -630,7 +630,7 @@ button { font: inherit; }
 }
 .how-body .btn { margin-top: 14px; }
 
-/* ---------- Боковое меню (drawer) ---------- */
+/* ---------- Боковое меню (drawer) с новогодним фоном ---------- */
 .drawer { position: fixed; inset: 0; z-index: 1300; }
 .drawer-backdrop {
   position: fixed;
@@ -646,15 +646,40 @@ button { font: inherit; }
   width: min(310px, 86vw);
   display: flex;
   flex-direction: column;
-  background: var(--card);
-  border-left: 1px solid var(--border);
-  box-shadow: -12px 0 34px rgba(16, 42, 76, .2);
+  background: #071c38;
+  border-left: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: -12px 0 34px rgba(4, 14, 30, .55);
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   animation: drawerIn .26s ease both;
   overflow: hidden;
+  isolation: isolate;
 }
 @keyframes drawerIn { from { transform: translateX(100%); } to { transform: none; } }
+
+/* Новогодний SVG-пейзаж на всю панель меню */
+.drawer-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.drawer-bg svg { display: block; width: 100%; height: 100%; }
+.drawer-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 16, 34, .34) 0%, rgba(4, 16, 34, .04) 32%, rgba(4, 16, 34, .46) 100%);
+}
+.ny-bulbs { animation: nyTwinkle 2.6s ease-in-out infinite; }
+@keyframes nyTwinkle {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .55; }
+}
+
+.drawer-head,
+.drawer-nav { position: relative; z-index: 1; }
 
 .drawer-head {
   flex: none;
@@ -663,12 +688,24 @@ button { font: inherit; }
   justify-content: space-between;
   gap: 10px;
   padding: 14px 14px 12px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid rgba(255, 255, 255, .16);
 }
-.drawer-title { font-size: 16px; font-weight: 700; color: var(--primary); }
+.drawer-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+}
+.drawer-head .modal-x {
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .32);
+  color: #ffffff;
+}
+.drawer-head .modal-x:active { background: rgba(255, 255, 255, .24); }
+
 .drawer-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 0 14px; }
 
-.drawer-group { border-bottom: 1px solid #f1f5f9; }
+.drawer-group { border-bottom: 1px solid rgba(255, 255, 255, .08); }
 .drawer-item,
 .drawer-toggle {
   width: 100%;
@@ -679,24 +716,25 @@ button { font: inherit; }
   min-height: 52px;
   padding: 12px 16px;
   border: 0;
-  background: #fff;
-  color: var(--text);
+  background: transparent;
+  color: #eaf3ff;
   font-size: 14.5px;
   font-weight: 600;
   text-align: left;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: background .18s ease, color .18s ease;
 }
 .drawer-item:hover,
-.drawer-toggle:hover { background: #eef4fb; color: var(--primary); }
+.drawer-toggle:hover { background: rgba(255, 255, 255, .12); color: #ffffff; }
 .drawer-item:active,
-.drawer-toggle:active { background: #e4effc; }
+.drawer-toggle:active { background: rgba(255, 255, 255, .2); }
 .drawer-item:focus-visible,
-.drawer-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.drawer-toggle:focus-visible { outline: 2px solid #9fd0ff; outline-offset: -2px; }
 
-.drawer-chevron { flex: none; color: var(--muted); transition: transform .2s ease; }
+.drawer-chevron { flex: none; color: rgba(255, 255, 255, .7); transition: transform .2s ease; }
 .drawer-toggle[aria-expanded="true"] .drawer-chevron { transform: rotate(180deg); }
 
 /* 3D-иконки пунктов меню: объёмная плитка с градиентом, бликом и тенью */
@@ -714,8 +752,8 @@ button { font: inherit; }
   place-items: center;
   border-radius: 11px;
   box-shadow:
-    0 2px 4px rgba(10, 40, 80, .28),
-    0 7px 14px rgba(10, 40, 80, .18),
+    0 2px 4px rgba(0, 0, 0, .35),
+    0 7px 16px rgba(0, 0, 0, .3),
     inset 0 1px 0 rgba(255, 255, 255, .45);
   transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
@@ -723,17 +761,17 @@ button { font: inherit; }
 .drawer-item:hover .drawer-ico { transform: translateY(-1px) scale(1.04); filter: saturate(1.08); }
 .drawer-item:active .drawer-ico {
   transform: scale(.96);
-  box-shadow: 0 1px 2px rgba(10, 40, 80, .3), 0 2px 6px rgba(10, 40, 80, .18);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .25);
 }
 
 /* Мягкий разделитель между группами меню */
 .drawer-sep {
   height: 1px;
   margin: 6px 16px;
-  background: #e8eef5;
+  background: rgba(255, 255, 255, .2);
 }
 
-.drawer-sub { border-top: 1px solid #f1f5f9; background: #f8fbff; }
+.drawer-sub { border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(4, 18, 38, .35); }
 .drawer-subitem {
   width: 100%;
   display: flex;
@@ -742,7 +780,7 @@ button { font: inherit; }
   padding: 11px 16px 11px 32px;
   border: 0;
   background: transparent;
-  color: var(--primary);
+  color: #bfe0ff;
   font-size: 14px;
   font-weight: 600;
   text-align: left;
@@ -750,9 +788,9 @@ button { font: inherit; }
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.drawer-subitem:hover { background: #e8f1fb; }
-.drawer-subitem:active { background: #dfeaf9; }
-.drawer-subitem:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.drawer-subitem:hover { background: rgba(255, 255, 255, .12); }
+.drawer-subitem:active { background: rgba(255, 255, 255, .2); }
+.drawer-subitem:focus-visible { outline: 2px solid #9fd0ff; outline-offset: -2px; }
 
 /* ---------- Модалка «Документооборот для общепита и торговли» ---------- */
 .doc-sub {
@@ -1200,14 +1238,12 @@ body.theme-dark {
 }
 
 body.theme-dark .card,
-body.theme-dark .modal-card,
-body.theme-dark .drawer-panel { background: var(--card); border-color: var(--border); }
+body.theme-dark .modal-card { background: var(--card); border-color: var(--border); }
 body.theme-dark .hero-icon { background: #17304f; color: #7cb8ff; }
 body.theme-dark .hero-title,
 body.theme-dark .screen-title,
 body.theme-dark .modal-title,
 body.theme-dark .tg-title,
-body.theme-dark .drawer-title,
 body.theme-dark .tariff-name,
 body.theme-dark .how-sub,
 body.theme-dark .support-lead-title,
@@ -1265,21 +1301,23 @@ body.theme-dark .drawer-backdrop { background: rgba(2, 6, 23, .74); }
 body.theme-dark .how-lead { background: #16243a; border-color: #2b4466; color: #d7e3f2; }
 body.theme-dark .support-lead { background: #16243a; }
 
+/* Панель меню всегда тёмная — новогодний фон остаётся и в тёмной теме */
+body.theme-dark .drawer-panel { background: #071c38; border-left-color: rgba(255, 255, 255, .08); }
 body.theme-dark .drawer-item,
-body.theme-dark .drawer-toggle { background: transparent; color: var(--text); }
+body.theme-dark .drawer-toggle { background: transparent; color: #eaf3ff; }
 body.theme-dark .drawer-item:hover,
-body.theme-dark .drawer-toggle:hover { background: #26364d; color: #fff; }
-body.theme-dark .drawer-group { border-bottom-color: var(--border); }
-body.theme-dark .drawer-sep { background: #334155; }
+body.theme-dark .drawer-toggle:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+body.theme-dark .drawer-group { border-bottom-color: rgba(255, 255, 255, .08); }
+body.theme-dark .drawer-sep { background: rgba(255, 255, 255, .2); }
 body.theme-dark .drawer-ico {
   box-shadow:
     0 2px 6px rgba(0, 0, 0, .5),
     0 8px 18px rgba(0, 0, 0, .35),
     inset 0 1px 0 rgba(255, 255, 255, .3);
 }
-body.theme-dark .drawer-sub { background: #172033; border-top-color: var(--border); }
-body.theme-dark .drawer-subitem { color: #8ec5ff; }
-body.theme-dark .drawer-subitem:hover { background: #223148; }
+body.theme-dark .drawer-sub { background: rgba(4, 18, 38, .35); border-top-color: rgba(255, 255, 255, .1); }
+body.theme-dark .drawer-subitem { color: #bfe0ff; }
+body.theme-dark .drawer-subitem:hover { background: rgba(255, 255, 255, .12); }
 
 body.theme-dark .doc-item { background: #172033; border-color: var(--border); box-shadow: none; }
 body.theme-dark .doc-soon { background: #1b3350; color: #8ec5ff; }
@@ -1326,6 +1364,7 @@ body.theme-dark .field:focus { background: #0f172a; box-shadow: 0 0 0 3px rgba(3
   .screen.is-active, .modal-backdrop, .modal-card, .bubble, .drawer-panel, .drawer-backdrop { animation: none; }
   .feature-dot.is-on, .feature-dot.is-bad { animation: none; }
   .maint-working, .maint-sway, .maint-bubble, .maint-steam { animation: none; }
+  .ny-bulbs { animation: none; }
   .btn, .logo, .back-btn, .field, .chip, .modal-x, .dd-field, .dd-arrow,
   .feature-dot, .feature-progress-fill, .header-link, .menu-btn,
   .drawer-item, .drawer-toggle, .drawer-subitem, .drawer-chevron, .seg-btn,
