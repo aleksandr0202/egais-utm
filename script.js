@@ -119,6 +119,10 @@
       updateCloudStatus();
       updateLiveCards();
     }
+    if (typeof data.maintenanceMode === 'boolean') {
+      maintenanceMode = data.maintenanceMode;
+      updateMaintStatus();
+    }
   }
 
   /* =========================================================
@@ -159,6 +163,8 @@
   let aiConfigured = null;
   /* Статус «Облачного УТМ» с сервера: true — активен, false — не активен, null — нет связи */
   let cloudUtmActive = null;
+  /* Шуточный режим «Ведутся технические работы»: true — включён, false — выключен, null — неизвестно */
+  let maintenanceMode = null;
   let adminGranted = false;   // сессия подтверждена сервером в этой вкладке
 
   /* Видимый список: кэш сервера + ещё не отправленные локальные заявки */
@@ -276,6 +282,7 @@
       orders = Array.isArray(data.orders) ? data.orders : [];
       saveCache(orders);
       if (typeof data.cloudUtmActive === 'boolean') cloudUtmActive = data.cloudUtmActive;
+      if (typeof data.maintenanceMode === 'boolean') maintenanceMode = data.maintenanceMode;
 
       const wasOffline = offline;
       offline = false;
@@ -283,12 +290,15 @@
     } catch (e) {
       offline = true;
       cloudUtmActive = null;
+      maintenanceMode = null;
       orders = localView();
       setSyncBar('offline');
     } finally {
       syncing = false;
     }
 
+    updateCloudStatus();
+    updateMaintStatus();
     refreshAll();
     return orders;
   }
@@ -739,7 +749,11 @@
     setTimeout(function () { if (addrField) addrField.focus(); }, 220);
   }
 
-  btnStart.addEventListener('click', openForm);
+  /* Кнопка «Принять накладные»: при включённом режиме техработ — шуточное окно */
+  btnStart.addEventListener('click', function () {
+    if (maintenanceMode === true) openModal('maintModal');
+    else openForm();
+  });
 
   btnBack.addEventListener('click', function () { closeDd(); showScreen('home'); });
   btnCancel.addEventListener('click', function () {
@@ -863,7 +877,7 @@
   btnNewOrder.addEventListener('click', openForm);
 
   /* =========================================================
-     14. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА, «КАК ЭТО РАБОТАЕТ», ИИ
+     14. МОДАЛЬНЫЕ ОКНА: ПОДДЕРЖКА, «КАК ЭТО РАБОТАЕТ», ИИ, ТЕХРАБОТЫ
      ========================================================= */
   function openModal(id) {
     const m = $(id);
@@ -894,6 +908,23 @@
     const el = e.target.closest('[data-close]');
     if (el) closeModal(el.getAttribute('data-close'));
   });
+
+  /* Кнопка «Проверить снова» в шуточном окне техработ */
+  const maintAgain = $('maintAgain');
+  if (maintAgain) {
+    maintAgain.addEventListener('click', async function () {
+      setNote($('maintNote'), '');
+      if (DB_URL) await syncOrders();
+      if (maintenanceMode === false) {
+        closeModal('maintModal');
+        openForm();
+      } else if (maintenanceMode === null) {
+        setNote($('maintNote'), 'Нет связи с сервером. Попробуйте ещё раз чуть позже.', 'err');
+      } else {
+        setNote($('maintNote'), 'Всё ещё идут работы. Подождите немного.', 'err');
+      }
+    });
+  }
 
   /* =========================================================
      14.1 БОКОВОЕ МЕНЮ (drawer) И РАЗДЕЛЫ
@@ -961,6 +992,7 @@
     closeModal('howModal');
     closeModal('invoicesModal');
     closeModal('tariffsModal');
+    closeModal('maintModal');
   });
 
   /* --- чат ИИ-консультанта --- */
@@ -1133,11 +1165,13 @@
     buildTelegramBlock();
     buildAiBlock();
     buildCloudBlock();
+    buildMaintBlock();
     buildPwdBlock();
     renderAdmin();
     updateTelegramStatus();
     updateAiStatus();
     updateCloudStatus();
+    updateMaintStatus();
   }
 
   let adminMsgEl = null;
@@ -1195,6 +1229,7 @@
       setToken(res.token);
       adminPassword.value = '';
       if (typeof res.cloudUtmActive === 'boolean') cloudUtmActive = res.cloudUtmActive;
+      if (typeof res.maintenanceMode === 'boolean') maintenanceMode = res.maintenanceMode;
       showAdminPanel();
       updateLiveCards();
       if (DB_URL) syncOrders();
@@ -1299,11 +1334,12 @@
   });
 
   /* =========================================================
-     16. БЛОКИ АДМИН-ПАНЕЛИ: Telegram, ИИ, Облачный УТМ, пароль
+     16. БЛОКИ АДМИН-ПАНЕЛИ: Telegram, ИИ, Облачный УТМ, техработы, пароль
      ========================================================= */
   let tgUi = null;
   let aiUi = null;
   let cloudUi = null;
+  let maintUi = null;
   let pwdUi = null;
 
   function buildTelegramBlock() {
@@ -1478,6 +1514,76 @@
 
     cloudUi.on.setAttribute('aria-pressed', cloudUtmActive === true ? 'true' : 'false');
     cloudUi.off.setAttribute('aria-pressed', cloudUtmActive === false ? 'true' : 'false');
+  }
+
+  /* Блок «Технические работы»: шуточный режим, отдельно от «Облачного УТМ» */
+  function buildMaintBlock() {
+    if (maintUi || !btnClearAll || !adminPanel) return maintUi;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'maintCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Технические работы</div>' +
+          '<div class="tg-sub">Шуточное окно вместо формы приёма</div>' +
+        '</div>' +
+        '<span class="tg-pill" id="maintStatus">Выключено</span>' +
+      '</div>' +
+      '<button type="button" class="toggle" id="maintToggle" role="switch" aria-checked="false">' +
+        '<span class="toggle-track"><span class="toggle-knob"></span></span>' +
+        '<span class="toggle-label">Ведутся технические работы</span>' +
+      '</button>' +
+      '<p class="field-hint">Когда включено, кнопка «Принять накладные» открывает шуточное окно «Ведутся технические работы».</p>' +
+      '<p class="refresh-note" id="maintNote" aria-live="polite"></p>';
+
+    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+
+    maintUi = {
+      status: card.querySelector('#maintStatus'),
+      toggle: card.querySelector('#maintToggle'),
+      note:   card.querySelector('#maintNote')
+    };
+
+    maintUi.toggle.addEventListener('click', function () {
+      setMaintenanceMode(maintenanceMode !== true);
+    });
+
+    updateMaintStatus();
+    return maintUi;
+  }
+
+  async function setMaintenanceMode(on) {
+    if (!maintUi) return;
+
+    maintUi.toggle.disabled = true;
+    setNote(maintUi.note, '');
+
+    const res = await adminApi('saveMaintenanceMode', { enabled: !!on });
+
+    maintUi.toggle.disabled = false;
+
+    if (res && res.ok) {
+      maintenanceMode = (typeof res.maintenanceMode === 'boolean') ? res.maintenanceMode : !!on;
+      setNote(maintUi.note, 'Сохранено', 'ok');
+    } else {
+      setNote(maintUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+
+    updateMaintStatus();
+    updateLiveCards();
+  }
+
+  function updateMaintStatus() {
+    if (!maintUi) return;
+
+    const on = maintenanceMode === true;
+    maintUi.toggle.classList.toggle('is-on', on);
+    maintUi.toggle.setAttribute('aria-checked', on ? 'true' : 'false');
+    maintUi.status.textContent = on ? 'Включено' : 'Выключено';
+    maintUi.status.classList.toggle('pill-bad', on);
+    maintUi.status.classList.toggle('pill-ok', !on);
   }
 
   /* Смена пароля и выход из админ-панели */
@@ -1687,7 +1793,10 @@
   window.addEventListener('offline', function () {
     offline = true;
     cloudUtmActive = null;
+    maintenanceMode = null;
     setSyncBar('offline');
+    updateCloudStatus();
+    updateMaintStatus();
     updateLiveCards();
   });
 
