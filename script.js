@@ -19,6 +19,7 @@
   const ADMIN_SESSION = 'egais_admin_session'; // токен сессии админ-панели (только sessionStorage)
   const AI_CHAT_KEY   = 'egais_ai_chat';       // история чата ИИ-консультанта
   const AI_CHAT_MAX   = 20;
+  const DARK_KEY      = 'egais_dark_theme';    // кэш тёмной темы (глобальный флаг с сервера)
 
   const NET_TIMEOUT = 12000;  // мс: ответ Apps Script
   const AI_TIMEOUT  = 60000;  // мс: ответ ИИ через Apps Script
@@ -104,6 +105,19 @@
     }
   }
 
+  /* ---------- Тёмная тема: глобальный флаг darkTheme с сервера ---------- */
+  function cachedDarkTheme() {
+    try { return localStorage.getItem(DARK_KEY) === 'true'; } catch (e) { return false; }
+  }
+
+  function applyTheme(on) {
+    const dark = !!on;
+    document.body.classList.toggle('theme-dark', dark);
+    try { localStorage.setItem(DARK_KEY, dark ? 'true' : 'false'); } catch (e) {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#0f172a' : '#0a4b8c');
+  }
+
   function applyFlags(data) {
     if (!data) return;
     if (typeof data.telegramConfigured === 'boolean') {
@@ -122,6 +136,11 @@
     if (typeof data.maintenanceMode === 'boolean') {
       maintenanceMode = data.maintenanceMode;
       updateMaintStatus();
+    }
+    if (typeof data.darkTheme === 'boolean') {
+      darkTheme = data.darkTheme;
+      applyTheme(darkTheme);
+      updateDarkStatus();
     }
   }
 
@@ -165,6 +184,8 @@
   let cloudUtmActive = null;
   /* Шуточный режим «Ведутся технические работы»: true — включён, false — выключен, null — неизвестно */
   let maintenanceMode = null;
+  /* Глобальная тёмная тема: true — включена, false — выключена, null — ещё не спрашивали */
+  let darkTheme = null;
   let adminGranted = false;   // сессия подтверждена сервером в этой вкладке
 
   /* Видимый список: кэш сервера + ещё не отправленные локальные заявки */
@@ -283,6 +304,7 @@
       saveCache(orders);
       if (typeof data.cloudUtmActive === 'boolean') cloudUtmActive = data.cloudUtmActive;
       if (typeof data.maintenanceMode === 'boolean') maintenanceMode = data.maintenanceMode;
+      if (typeof data.darkTheme === 'boolean') { darkTheme = data.darkTheme; applyTheme(darkTheme); }
 
       const wasOffline = offline;
       offline = false;
@@ -299,6 +321,7 @@
 
     updateCloudStatus();
     updateMaintStatus();
+    updateDarkStatus();
     refreshAll();
     return orders;
   }
@@ -482,6 +505,12 @@
   const statAll        = $('statAll');
   const statPending    = $('statPending');
   const statAccepted   = $('statAccepted');
+
+  /* Папка «Заявки» в админке (аккордеон) */
+  const ordersAcc       = $('ordersAcc');
+  const ordersAccToggle = $('ordersAccToggle');
+  const ordersAccBody   = $('ordersAccBody');
+  const ordersAccCount  = $('ordersAccCount');
 
   /* Боковое меню и разделы «Документооборот» / «Тарифы» */
   const drawer         = $('drawer');
@@ -1156,6 +1185,13 @@
     try { adminPassword.focus(); } catch (e) {}
   }
 
+  /* Карточки настроек встают ПЕРЕД папкой «Заявки» */
+  function insertAdminCard(card) {
+    const anchor = $('ordersAcc');
+    if (anchor && anchor.parentNode) { anchor.parentNode.insertBefore(card, anchor); return; }
+    if (btnClearAll && btnClearAll.parentNode) btnClearAll.parentNode.insertBefore(card, btnClearAll);
+  }
+
   function showAdminPanel() {
     adminGranted = true;
     adminLogin.classList.add('hidden');
@@ -1166,12 +1202,14 @@
     buildAiBlock();
     buildCloudBlock();
     buildMaintBlock();
+    buildDarkBlock();
     buildPwdBlock();
     renderAdmin();
     updateTelegramStatus();
     updateAiStatus();
     updateCloudStatus();
     updateMaintStatus();
+    updateDarkStatus();
   }
 
   let adminMsgEl = null;
@@ -1230,6 +1268,7 @@
       adminPassword.value = '';
       if (typeof res.cloudUtmActive === 'boolean') cloudUtmActive = res.cloudUtmActive;
       if (typeof res.maintenanceMode === 'boolean') maintenanceMode = res.maintenanceMode;
+      if (typeof res.darkTheme === 'boolean') { darkTheme = res.darkTheme; applyTheme(darkTheme); }
       showAdminPanel();
       updateLiveCards();
       if (DB_URL) syncOrders();
@@ -1251,8 +1290,16 @@
     showScreen('home');
   });
 
-  /* ---------- Список заявок ---------- */
+  /* ---------- Папка «Заявки»: сворачиваемая секция ---------- */
+  if (ordersAccToggle && ordersAccBody) {
+    ordersAccToggle.addEventListener('click', function () {
+      const collapsed = ordersAccBody.classList.toggle('hidden');
+      ordersAccToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      if (ordersAcc) ordersAcc.classList.toggle('is-collapsed', collapsed);
+    });
+  }
 
+  /* ---------- Список заявок ---------- */
   function renderAdmin() {
     const list = orders.slice().sort(function (a, b) {
       return new Date(b.createdAt) - new Date(a.createdAt);
@@ -1262,6 +1309,7 @@
     statAll.textContent = String(list.length);
     statPending.textContent = String(pending);
     statAccepted.textContent = String(list.length - pending);
+    if (ordersAccCount) ordersAccCount.textContent = String(list.length);
 
     if (!list.length) {
       ordersList.innerHTML = '<div class="card empty-state">Заявок пока нет. Новые заявки появятся здесь автоматически.</div>';
@@ -1313,7 +1361,7 @@
   });
 
   btnClearAll.addEventListener('click', async function () {
-    if (!window.confirm('Удалить все заявки? Это очистит общий список для всех устройств.')) return;
+    if (!window.confirm('Очистить историю заявок? Это удалит все заявки для всех устройств.')) return;
 
     setAdminMsg('');
     const res = await adminApi('clearOrders');
@@ -1323,7 +1371,7 @@
       saveCache([]);
       saveOutbox([]);
       localStorage.removeItem(CURRENT_KEY);
-      setAdminMsg('Список заявок очищен.', 'ok');
+      setAdminMsg('История заявок очищена.', 'ok');
     } else {
       setAdminMsg('Не удалось очистить: ' + ((res && res.error) || 'ошибка'), 'err');
     }
@@ -1334,12 +1382,13 @@
   });
 
   /* =========================================================
-     16. БЛОКИ АДМИН-ПАНЕЛИ: Telegram, ИИ, Облачный УТМ, техработы, пароль
+     16. БЛОКИ АДМИН-ПАНЕЛИ: Telegram, ИИ, Облачный УТМ, техработы, тема, пароль
      ========================================================= */
   let tgUi = null;
   let aiUi = null;
   let cloudUi = null;
   let maintUi = null;
+  let darkUi = null;
   let pwdUi = null;
 
   function buildTelegramBlock() {
@@ -1365,7 +1414,7 @@
       '<button type="button" class="btn btn-ghost btn-block btn-sm" id="tgTest">Отправить тест</button>' +
       '<p class="refresh-note" id="tgNote" aria-live="polite"></p>';
 
-    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+    insertAdminCard(card);
 
     tgUi = {
       status: card.querySelector('#tgStatus'),
@@ -1409,7 +1458,7 @@
       '<button type="button" class="btn btn-ghost btn-block btn-sm" id="aiTest">Проверить ИИ</button>' +
       '<p class="refresh-note" id="aiNote" aria-live="polite"></p>';
 
-    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+    insertAdminCard(card);
 
     aiUi = {
       status: card.querySelector('#aiStatus'),
@@ -1432,7 +1481,7 @@
     return aiUi;
   }
 
-  /* Блок «Облачный УТМ»: переключатель «Активен / Не активен» */
+  /* Блок «Облачный УТМ»: переключатель-ползунок + бейдж статуса */
   function buildCloudBlock() {
     if (cloudUi || !btnClearAll || !adminPanel) return cloudUi;
 
@@ -1447,24 +1496,22 @@
         '</div>' +
         '<span class="tg-pill" id="cloudStatus">Проверяем…</span>' +
       '</div>' +
-      '<div class="seg" role="group" aria-label="Статус облачного УТМ">' +
-        '<button type="button" class="seg-btn" id="cloudOn" aria-pressed="false">Активен</button>' +
-        '<button type="button" class="seg-btn" id="cloudOff" aria-pressed="false">Не активен</button>' +
-      '</div>' +
-      '<p class="field-hint">При «Не активен» карточка на главной станет красной, а приём накладных будет приостановлен.</p>' +
+      '<button type="button" class="toggle" id="cloudToggle" role="switch" aria-checked="false">' +
+        '<span class="toggle-track"><span class="toggle-knob"></span></span>' +
+        '<span class="toggle-label">Облачный УТМ активен</span>' +
+      '</button>' +
+      '<p class="field-hint">Когда выключен — карточка на главной станет красной, а приём накладных будет приостановлен.</p>' +
       '<p class="refresh-note" id="cloudNote" aria-live="polite"></p>';
 
-    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+    insertAdminCard(card);
 
     cloudUi = {
       status: card.querySelector('#cloudStatus'),
-      on:     card.querySelector('#cloudOn'),
-      off:    card.querySelector('#cloudOff'),
+      toggle: card.querySelector('#cloudToggle'),
       note:   card.querySelector('#cloudNote')
     };
 
-    cloudUi.on.addEventListener('click', function () { setCloudUtm(true); });
-    cloudUi.off.addEventListener('click', function () { setCloudUtm(false); });
+    cloudUi.toggle.addEventListener('click', function () { setCloudUtm(cloudUtmActive !== true); });
 
     updateCloudStatus();
     return cloudUi;
@@ -1472,19 +1519,16 @@
 
   async function setCloudUtm(active) {
     if (!cloudUi) return;
-    if (cloudUtmActive === active) { setNote(cloudUi.note, ''); return; }
 
-    cloudUi.on.disabled = true;
-    cloudUi.off.disabled = true;
+    cloudUi.toggle.disabled = true;
     setNote(cloudUi.note, '');
 
-    const res = await adminApi('saveCloudUtmStatus', { active: active });
+    const res = await adminApi('saveCloudUtmStatus', { active: !!active });
 
-    cloudUi.on.disabled = false;
-    cloudUi.off.disabled = false;
+    cloudUi.toggle.disabled = false;
 
     if (res && res.ok) {
-      cloudUtmActive = (typeof res.cloudUtmActive === 'boolean') ? res.cloudUtmActive : active;
+      cloudUtmActive = (typeof res.cloudUtmActive === 'boolean') ? res.cloudUtmActive : !!active;
       setNote(cloudUi.note, 'Сохранено', 'ok');
     } else {
       setNote(cloudUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
@@ -1496,6 +1540,10 @@
 
   function updateCloudStatus() {
     if (!cloudUi) return;
+
+    const on = cloudUtmActive === true;
+    cloudUi.toggle.classList.toggle('is-on', on);
+    cloudUi.toggle.setAttribute('aria-checked', on ? 'true' : 'false');
 
     const pill = cloudUi.status;
     if (cloudUtmActive === true) {
@@ -1511,9 +1559,6 @@
       pill.classList.remove('pill-ok');
       pill.classList.remove('pill-bad');
     }
-
-    cloudUi.on.setAttribute('aria-pressed', cloudUtmActive === true ? 'true' : 'false');
-    cloudUi.off.setAttribute('aria-pressed', cloudUtmActive === false ? 'true' : 'false');
   }
 
   /* Блок «Технические работы»: шуточный режим, отдельно от «Облачного УТМ» */
@@ -1538,7 +1583,7 @@
       '<p class="field-hint">Когда включено, кнопка «Принять накладные» открывает шуточное окно «Ведутся технические работы».</p>' +
       '<p class="refresh-note" id="maintNote" aria-live="polite"></p>';
 
-    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+    insertAdminCard(card);
 
     maintUi = {
       status: card.querySelector('#maintStatus'),
@@ -1586,6 +1631,74 @@
     maintUi.status.classList.toggle('pill-ok', !on);
   }
 
+  /* Блок «Тёмная тема» — глобально, для всех пользователей */
+  function buildDarkBlock() {
+    if (darkUi || !btnClearAll || !adminPanel) return darkUi;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'darkCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Тёмная тема</div>' +
+          '<div class="tg-sub">Для всех пользователей сайта</div>' +
+        '</div>' +
+        '<span class="tg-pill" id="darkStatus">Выключена</span>' +
+      '</div>' +
+      '<button type="button" class="toggle" id="darkToggle" role="switch" aria-checked="false">' +
+        '<span class="toggle-track"><span class="toggle-knob"></span></span>' +
+        '<span class="toggle-label">Тёмная тема включена</span>' +
+      '</button>' +
+      '<p class="field-hint">Тема применится у всех при следующем открытии или синхронизации сайта.</p>' +
+      '<p class="refresh-note" id="darkNote" aria-live="polite"></p>';
+
+    insertAdminCard(card);
+
+    darkUi = {
+      status: card.querySelector('#darkStatus'),
+      toggle: card.querySelector('#darkToggle'),
+      note:   card.querySelector('#darkNote')
+    };
+
+    darkUi.toggle.addEventListener('click', function () { setDarkTheme(darkTheme !== true); });
+
+    updateDarkStatus();
+    return darkUi;
+  }
+
+  async function setDarkTheme(on) {
+    if (!darkUi) return;
+
+    darkUi.toggle.disabled = true;
+    setNote(darkUi.note, '');
+
+    const res = await adminApi('saveDarkTheme', { enabled: !!on });
+
+    darkUi.toggle.disabled = false;
+
+    if (res && res.ok) {
+      darkTheme = (typeof res.darkTheme === 'boolean') ? res.darkTheme : !!on;
+      applyTheme(darkTheme);
+      setNote(darkUi.note, 'Сохранено', 'ok');
+    } else {
+      setNote(darkUi.note, 'Не сохранено: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+
+    updateDarkStatus();
+  }
+
+  function updateDarkStatus() {
+    if (!darkUi) return;
+
+    const on = darkTheme === true;
+    darkUi.toggle.classList.toggle('is-on', on);
+    darkUi.toggle.setAttribute('aria-checked', on ? 'true' : 'false');
+    darkUi.status.textContent = on ? 'Включена' : 'Выключена';
+    darkUi.status.classList.toggle('pill-ok', on);
+    darkUi.status.classList.toggle('pill-bad', false);
+  }
+
   /* Смена пароля и выход из админ-панели */
   function buildPwdBlock() {
     if (pwdUi || !btnClearAll || !adminPanel) return pwdUi;
@@ -1609,7 +1722,7 @@
       '<button type="button" class="btn btn-ghost btn-block btn-sm" id="btnLogout">Выйти из админ-панели</button>' +
       '<p class="refresh-note" id="pwdNote" aria-live="polite"></p>';
 
-    btnClearAll.parentNode.insertBefore(card, btnClearAll);
+    insertAdminCard(card);
 
     pwdUi = {
       old:  card.querySelector('#pwdOld'),
@@ -1820,6 +1933,9 @@
      19. СТАРТ
      ========================================================= */
   async function init() {
+    /* Тема из кэша — сразу, чтобы не было мигания до ответа сервера */
+    applyTheme(cachedDarkTheme());
+
     orders = loadCache();
     loadChat();
     updateBadge();
