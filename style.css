@@ -95,8 +95,7 @@ button { font: inherit; }
   text-overflow: ellipsis;
 }
 
-/* «Как это работает» — приглушённая серая подпись под названием:
-   не спорит с «ЕГАИС Cloud», но остаётся кликабельной. */
+/* «Как это работает» — приглушённая серая подпись под названием */
 .header-link {
   align-self: flex-start;
   margin: 0;
@@ -198,7 +197,6 @@ button { font: inherit; }
 .feature-title { font-weight: 600; font-size: 14px; }
 .feature-text { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 
-/* Живой статус: точка, текст и тонкая полоска прогресса */
 .feature-status {
   display: flex;
   align-items: flex-start;
@@ -224,7 +222,6 @@ button { font: inherit; }
 .feature-dot.is-ok   { background: var(--green); }
 .feature-dot.is-live { background: var(--accent); box-shadow: 0 0 0 3px rgba(30, 136, 229, .16); }
 
-/* Облачный УТМ: зелёная точка мягко пульсирует, красная — ярко горит */
 .feature-dot.is-on {
   background: #1c9a4d;
   animation: dotPulseGreen 1.9s ease-in-out infinite;
@@ -702,6 +699,40 @@ button { font: inherit; }
 .drawer-chevron { flex: none; color: var(--muted); transition: transform .2s ease; }
 .drawer-toggle[aria-expanded="true"] .drawer-chevron { transform: rotate(180deg); }
 
+/* 3D-иконки пунктов меню: объёмная плитка с градиентом, бликом и тенью */
+.drawer-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.drawer-ico {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  box-shadow:
+    0 2px 4px rgba(10, 40, 80, .28),
+    0 7px 14px rgba(10, 40, 80, .18),
+    inset 0 1px 0 rgba(255, 255, 255, .45);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.drawer-ico svg { display: block; width: 40px; height: 40px; border-radius: 11px; }
+.drawer-item:hover .drawer-ico { transform: translateY(-1px) scale(1.04); filter: saturate(1.08); }
+.drawer-item:active .drawer-ico {
+  transform: scale(.96);
+  box-shadow: 0 1px 2px rgba(10, 40, 80, .3), 0 2px 6px rgba(10, 40, 80, .18);
+}
+
+/* Мягкий разделитель между группами меню */
+.drawer-sep {
+  height: 1px;
+  margin: 6px 16px;
+  background: #e8eef5;
+}
+
 .drawer-sub { border-top: 1px solid #f1f5f9; background: #f8fbff; }
 .drawer-subitem {
   width: 100%;
@@ -746,7 +777,6 @@ button { font: inherit; }
 .doc-name { font-size: 14.5px; font-weight: 700; color: #1b2b3c; }
 .doc-desc { font-size: 12.5px; color: var(--muted); }
 
-/* Пометка «скоро» у пунктов, которые ещё в разработке */
 .doc-soon {
   flex: none;
   margin-left: 6px;
@@ -924,7 +954,6 @@ button { font: inherit; }
 .stat-num { display: block; font-size: 20px; font-weight: 700; color: var(--primary); }
 .stat-label { font-size: 12px; color: var(--muted); }
 
-/* Папка «Заявки»: сворачиваемая секция со счётчиком и стрелкой */
 .admin-acc { padding: 0; margin-bottom: 10px; overflow: hidden; }
 .admin-acc-head {
   width: 100%;
@@ -978,7 +1007,6 @@ button { font: inherit; }
 .order-done { font-size: 13px; font-weight: 600; color: var(--green); }
 .empty-state { text-align: center; color: var(--muted); font-size: 14px; padding: 22px 16px; margin-bottom: 10px; }
 
-/* Блоки настроек в админке (Telegram, ИИ, Облачный УТМ, техработы, тема, пароль) */
 .tg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .tg-title { font-size: 15px; font-weight: 700; color: var(--primary); }
 .tg-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
@@ -988,7 +1016,6 @@ button { font: inherit; }
 #tgCard, #aiCard, #pwdCard, #cloudCard, #maintCard, #darkCard { margin-bottom: 10px; }
 #tgCard .btn + .btn, #aiCard .btn + .btn, #pwdCard .btn + .btn, #cloudCard .btn + .btn { margin-top: 10px; }
 
-/* Сегментный переключатель «Активен / Не активен» (оставлен для совместимости) */
 .seg {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1018,7 +1045,7 @@ button { font: inherit; }
 }
 .seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- Переключатель-ползунок (техработы, облачный УТМ, тема) ---------- */
+/* ---------- Переключатель-ползунок ---------- */
 .toggle {
   display: flex;
   align-items: center;
@@ -1059,7 +1086,7 @@ button { font: inherit; }
 .toggle.is-on .toggle-label { color: var(--green); }
 .toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 
-/* ---------- Модалка «Ведутся технические работы» (шуточный режим) ---------- */
+/* ---------- Модалка «Ведутся технические работы» ---------- */
 #maintModalTitle { font-size: 17.5px; }
 .maint-body { text-align: center; }
 
@@ -1119,7 +1146,6 @@ button { font: inherit; }
   font-size: 12px;
 }
 
-/* Анимации иллюстрации: покачивание, пузырьки, пар */
 .maint-sway { animation: maintSway 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
 .maint-sway-2 { animation-delay: .5s; }
 .maint-sway-3 { animation-delay: 1s; }
@@ -1154,9 +1180,6 @@ button { font: inherit; }
 
 /* =========================================================
    ТЁМНАЯ ТЕМА (глобальная, включается из админки)
-   Класс body.theme-dark ставится по флагу darkTheme с сервера
-   (кэш в localStorage — чтобы не было мигания при загрузке).
-   Шапка остаётся синей, синие кнопки — как есть.
    ========================================================= */
 body.theme-dark {
   --bg: #0f172a;
@@ -1176,7 +1199,6 @@ body.theme-dark {
   color: var(--text);
 }
 
-/* Каркас и заголовки */
 body.theme-dark .card,
 body.theme-dark .modal-card,
 body.theme-dark .drawer-panel { background: var(--card); border-color: var(--border); }
@@ -1207,7 +1229,6 @@ body.theme-dark .chat-hint,
 body.theme-dark .detail-row dt,
 body.theme-dark .order-date { color: var(--muted); }
 
-/* Подписи и текст */
 body.theme-dark .field-label,
 body.theme-dark .feature-title,
 body.theme-dark .detail-row dd,
@@ -1224,7 +1245,6 @@ body.theme-dark .status-sub,
 body.theme-dark .toggle-label,
 body.theme-dark .seg-btn { color: var(--text); }
 
-/* Поля ввода, списки и переключатели */
 body.theme-dark .field,
 body.theme-dark .dd-field,
 body.theme-dark .chat-input {
@@ -1238,7 +1258,6 @@ body.theme-dark .dd-list { background: #ffffff; border-color: var(--border); }
 body.theme-dark .dd-arrow { color: #cbd5e1; }
 body.theme-dark .manual-wrap .field { background: #0f172a; }
 
-/* Модалки: шапка, крестик, тело */
 body.theme-dark .modal-head { background: var(--card); border-bottom-color: var(--border); }
 body.theme-dark .modal-x { background: #0f172a; color: #cbd5e1; border-color: var(--border); }
 body.theme-dark .modal-backdrop,
@@ -1246,17 +1265,22 @@ body.theme-dark .drawer-backdrop { background: rgba(2, 6, 23, .74); }
 body.theme-dark .how-lead { background: #16243a; border-color: #2b4466; color: #d7e3f2; }
 body.theme-dark .support-lead { background: #16243a; }
 
-/* Меню и подпункты */
 body.theme-dark .drawer-item,
 body.theme-dark .drawer-toggle { background: transparent; color: var(--text); }
 body.theme-dark .drawer-item:hover,
 body.theme-dark .drawer-toggle:hover { background: #26364d; color: #fff; }
 body.theme-dark .drawer-group { border-bottom-color: var(--border); }
+body.theme-dark .drawer-sep { background: #334155; }
+body.theme-dark .drawer-ico {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, .5),
+    0 8px 18px rgba(0, 0, 0, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .3);
+}
 body.theme-dark .drawer-sub { background: #172033; border-top-color: var(--border); }
 body.theme-dark .drawer-subitem { color: #8ec5ff; }
 body.theme-dark .drawer-subitem:hover { background: #223148; }
 
-/* Документооборот и тарифы */
 body.theme-dark .doc-item { background: #172033; border-color: var(--border); box-shadow: none; }
 body.theme-dark .doc-soon { background: #1b3350; color: #8ec5ff; }
 body.theme-dark .tariff-card { background: #172033; border-color: var(--border); }
@@ -1264,7 +1288,6 @@ body.theme-dark .tariff-card.is-popular { border-color: #3b6ea8; box-shadow: 0 8
 body.theme-dark .tariff-badge { background: #1b3350; color: #8ec5ff; }
 body.theme-dark .tariff-price span { color: var(--muted); }
 
-/* Чат ЕГАИС-Гида */
 body.theme-dark .chat-scroll { background: #0f172a; }
 body.theme-dark .bubble-ai { background: #1e293b; border-color: var(--border); color: var(--text); }
 body.theme-dark .bubble-error { background: #3b1a1a; border-color: #7f2f2f; color: #fca5a5; }
@@ -1272,12 +1295,10 @@ body.theme-dark .chip { background: #17304f; border-color: #2b4466; color: #8ec5
 body.theme-dark .chip:active { background: #1e3f66; }
 body.theme-dark .typing { color: var(--muted); }
 
-/* Документ «Как это работает», техработы */
 body.theme-dark .maint-art { background: #16243a; border-color: #2b4466; }
 body.theme-dark .maint-quotes li { background: #172033; border-color: var(--border); }
 body.theme-dark .maint-working { color: #8ec5ff; }
 
-/* Статусы, плашки, админка */
 body.theme-dark .status-banner.is-accepted { border-color: #235c40; }
 body.theme-dark .pill-wait, body.theme-dark .tg-pill { background: #1b3350; color: #8ec5ff; }
 body.theme-dark .pill-bad { background: #3b1a1a; color: #fca5a5; }
@@ -1308,5 +1329,6 @@ body.theme-dark .field:focus { background: #0f172a; box-shadow: 0 0 0 3px rgba(3
   .btn, .logo, .back-btn, .field, .chip, .modal-x, .dd-field, .dd-arrow,
   .feature-dot, .feature-progress-fill, .header-link, .menu-btn,
   .drawer-item, .drawer-toggle, .drawer-subitem, .drawer-chevron, .seg-btn,
-  .toggle-track, .toggle-knob, .admin-acc-arrow { transition: none; }
+  .toggle-track, .toggle-knob, .admin-acc-arrow, .drawer-ico { transition: none; }
+  .drawer-item:hover .drawer-ico, .drawer-item:active .drawer-ico { transform: none; }
 }
