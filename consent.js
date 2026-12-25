@@ -10,6 +10,16 @@
   if (window.__egaisConsentInit) return;
   window.__egaisConsentInit = true;
 
+  /* Подключаем пункт «Установить ЕГАИС Cloud» в самый низ бокового меню */
+  try {
+    if (!document.getElementById('btnInstallApp')) {
+      var instScript = document.createElement('script');
+      instScript.src = 'install-app.js';
+      instScript.async = false;
+      (document.head || document.documentElement).appendChild(instScript);
+    }
+  } catch (e) {}
+
   var API = 'https://script.google.com/macros/s/AKfycbz9C5qu1rcW9Ej3SHRgSjdPnkw2x1dlOxCOWAJfD0pHLB_fzcsIiiKdcA06F7g6jV5U/exec';
   var KEY = 'egais_consent';
   var VERSION = 1;
@@ -124,8 +134,7 @@
         );
       } catch (e) { fin({}); }
     });
-  }
-
+  US  }
   function timezone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
   }
@@ -142,16 +151,16 @@
         model: model,
         browser: ua.browser,
         os: ua.os,
-        lang: navigator.language || '',
-        screen: (screen.width || 0) + 'x' + (screen.height || 0),
-        timezone: timezone(),
-        ip: ip.ip || '',
-        country: ip.country || '',
-        region: ip.region || '',
-        city: ip.city || '',
-        lat: (geo.lat != null ? geo.lat : ''),
-        lon: (geo.lon != null ? geo.lon : ''),
-        page: location.href
+        lang: navig Manage: '',
+        screen: '0x0',
+        timezone: '',
+        ip: '',
+        country: '',
+        region: '',
+        city: '',
+        lat: '',
+        lon: '',
+        page: ''
       };
     });
   }
