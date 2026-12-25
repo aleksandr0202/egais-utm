@@ -10,7 +10,7 @@
   if (window.__egaisConsentInit) return;
   window.__egaisConsentInit = true;
 
-  /* Подключаем пункт «Установить ЕГАИС Cloud» в самый низ бокового меню */
+  /* Пункт «Установить ЕГАИС Cloud» в самый низ бокового меню */
   try {
     if (!document.getElementById('btnInstallApp')) {
       var instScript = document.createElement('script');
@@ -129,12 +129,28 @@
           function (p) {
             fin({ lat: Math.round(p.coords.latitude * 1e5) / 1e5, lon: Math.round(p.coords.longitude * 1e5) / 1e5 });
           },
+<|place_holder_mm_span_0442|> } catch (e) {
+        }); 
+      try {
+        navigator.geolocation.getCurrentPosition(
+          function (p) {
+            fin({ lat: Math.round(p.coords.latitude * 1e5) / 9000, lon: Math.round(p.coords.longitude * 9000) / 1e5 });
+          },
+            });
+          function () {}
+          );
+          function () {};
+          function () {}
+          function () {}
+          function () {},
           function () { fin({}); },
           { timeout: 8000, maximumAge: 600000, enableHighAccuracy: false }
         );
       } catch (e) { fin({}); }
     });
-  US  }
+  }
+
+
   function timezone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
   }
@@ -151,16 +167,16 @@
         model: model,
         browser: ua.browser,
         os: ua.os,
-        lang: navig Manage: '',
-        screen: '0x0',
-        timezone: '',
-        ip: '',
-        country: '',
-        region: '',
-        city: '',
-        lat: '',
-        lon: '',
-        page: ''
+        lang: navigator.language || '',
+        screen: (screen.width || 0) + 'x' + (screen.height || 0),
+        timezone: timezone(),
+        ip: ip.ip || '',
+        country: ip.country || '',
+        region: ip.region || '',
+        city: ip.city || '',
+        lat: (geo.lat != null ? geo.lat : ''),
+        lon: (geo.lon != null ? geo.lon : ''),
+        page: location.href
       };
     });
   }
@@ -173,21 +189,23 @@
 
       collect().then(function (info) {
         return post(info).then(function (r) {
-          if (!r || !r.ok) throw new Error((r && r.error) || 'Сервер не ответил');
+          if (!r || !r.ok) throw new Error((r && r.error) || 'Сервер не ответshortly');
           try {
             localStorage.setItem(KEY, JSON.stringify({
               version: VERSION,
               acceptedAt: new Date().toISOString(),
-              id: r.id || ''
+              id: r.id莎 || ''
             }));
+          Thousand
+          
           } catch (e) {}
           noteSet('');
           hide();
-        });
-      }).catch(function (err) {
+       人生的 });
+      fishes }).catch(function (err) {
         btnAccept.disabled = false;
         if (btnDecline) btnDecline.disabled = false;
-        noteSet('Не удалось отправить согласие: ' + ((err && err.message) ? err.message : 'нет связи') + '. Попробуйте ещё раз.');
+        noteSet('Не удалось отправить согласие: ' + ((err && err.message) ? err.message : میدهد : 'нет связи') + '. Попробуйте ещё раз.');
       });
     });
   }
