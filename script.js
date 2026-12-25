@@ -1,6 +1,8 @@
 /* ЕГАИС Cloud — приём накладных. Клиентская логика: общий список заявок через Google Apps Script Web App, офлайн-копия в localStorage.
    Пароль админ-панели проверяется ТОЛЬКО на сервере (Apps Script), здесь он не хранится и не сравнивается.
-   Бейдж с числом заявок из шапки убран: статус показывают живые карточки на главной. */
+   Бейдж с числом заявок из шапки убран: статус показывают живые карточки на главной.
+   Согласие на обработку персональных данных: script.js сам подключает consent.js (страницу править не нужно),
+   не даёт отправить заявку без согласия и показывает список согласий в админ-панели. */
 (function () {
   'use strict';
 
@@ -22,6 +24,8 @@
   const DARK_KEY      = 'egais_dark_theme';    // кэш тёмной темы (глобальный флаг с сервера)
   const MAINT_KEY     = 'egais_maintenance_mode'; // кэш режима «Ведутся технические работы»
   const CLOUD_KEY     = 'egais_cloud_utm_active'; // кэш статуса «Облачный УТМ»
+  const CONSENT_KEY     = 'egais_consent';        // факт согласия на обработку ПД (пишет consent.js)
+  const CONSENT_VERSION = 1;                      // версия текста согласия
 
   const NET_TIMEOUT = 12000;  // мс: ответ Apps Script
   const AI_TIMEOUT  = 60000;  // мс: ответ ИИ через Apps Script
@@ -807,9 +811,11 @@
     setTimeout(function () { if (addrField) addrField.focus(); }, 220);
   }
 
-  /* Кнопка «Принять накладные»: при включённом режиме техработ — шуточное окно.
+  /* Кнопка «Принять накладные»: без согласия на обработку ПД — окно согласия.
+     При включённом режиме техработ — шуточное окно.
      maintenanceMode берётся из сети или из кэша localStorage — офлайн не открывает форму. */
   btnStart.addEventListener('click', function () {
+    if (!requireConsent()) return;
     if (maintenanceMode === true) openModal('maintModal');
     else openForm();
   });
@@ -822,6 +828,8 @@
 
   orderForm.addEventListener('submit', async function (event) {
     event.preventDefault();
+    if (!requireConsent()) return;
+
     const address = currentAddress();
     if (address.length < 5 || btnSubmit.disabled) return;
 
@@ -1243,6 +1251,7 @@
     buildCloudBlock();
     buildMaintBlock();
     buildDarkBlock();
+    buildConsentBlock();
     buildPwdBlock();
     renderAdmin();
     updateTelegramStatus();
@@ -1779,6 +1788,108 @@
     return pwdUi;
   }
 
+  /* =========================================================
+     16.1 БЛОК «СОГЛАСИЯ НА ОБРАБОТКУ ПД» (лист consents)
+     ========================================================= */
+  let consentUi = null;
+
+  function buildConsentBlock() {
+    if (consentUi || !btnClearAll || !adminPanel) return consentUi;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'consentCard';
+    card.innerHTML = '' +
+      '<div class="tg-head">' +
+        '<div>' +
+          '<div class="tg-title">Согласия на обработку ПД</div>' +
+          '<div class="tg-sub">Лист consents: кто и когда принял согласие</div>' +
+        '</div>' +
+        '<span class="tg-pill" id="consentsStatus">Не загружено</span>' +
+      '</div>' +
+      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="consentsLoad">Показать согласия</button>' +
+      '<div id="consentsList"></div>' +
+      '<p class="refresh-note" id="consentsNote" aria-live="polite"></p>';
+
+    insertAdminCard(card);
+
+    consentUi = {
+      status: card.querySelector('#consentsStatus'),
+      load:   card.querySelector('#consentsLoad'),
+      list:   card.querySelector('#consentsList'),
+      note:   card.querySelector('#consentsNote')
+    };
+
+    consentUi.load.addEventListener('click', loadConsents);
+    return consentUi;
+  }
+
+  async function loadConsents() {
+    if (!consentUi) return;
+
+    consentUi.load.disabled = true;
+    consentUi.load.textContent = 'Загружаем…';
+    setNote(consentUi.note, '');
+
+    const res = await adminApi('listConsents');
+
+    consentUi.load.disabled = false;
+    consentUi.load.textContent = 'Обновить список';
+
+    if (res && res.ok) {
+      const list = Array.isArray(res.consents) ? res.consents : [];
+      renderConsents(list);
+      consentUi.status.textContent = list.length ? ('Всего: ' + list.length) : 'Пока нет';
+      consentUi.status.classList.toggle('pill-ok', list.length > 0);
+      if (!list.length) setNote(consentUi.note, 'Согласий пока нет — окно ещё никто не подтверждал.', '');
+    } else {
+      consentUi.status.textContent = 'Ошибка';
+      consentUi.status.classList.remove('pill-ok');
+      setNote(consentUi.note, 'Не удалось загрузить: ' + ((res && res.error) || 'неизвестная ошибка'), 'err');
+    }
+  }
+
+  function consentWhere(c) {
+    const parts = [];
+    if (c.city) parts.push(c.city);
+    if (c.region && c.region !== c.city) parts.push(c.region);
+    if (c.country) parts.push(c.country);
+    return parts.join(', ');
+  }
+
+  function renderConsents(list) {
+    if (!consentUi) return;
+    if (!list.length) { consentUi.list.innerHTML = ''; return; }
+
+    consentUi.list.innerHTML = list.map(function (c) {
+      const where = consentWhere(c);
+      const geo = (c.lat || c.lon) ? ((c.lat || '—') + ', ' + (c.lon || '—')) : '';
+      const device = [c.model, c.os, c.browser].filter(Boolean).join(' · ');
+      const tech = [c.lang, c.screen, c.timezone].filter(Boolean).join(' · ');
+
+      const rows = [
+        ['Дата', esc(formatDate(c.acceptedAt))],
+        ['IP', esc(c.ip || '—')],
+        ['Город, регион, страна', esc(where || '—')]
+      ];
+      if (geo) rows.push(['Координаты', esc(geo)]);
+      rows.push(['Устройство', esc(device || '—')]);
+      rows.push(['Язык · экран · пояс', esc(tech || '—')]);
+      rows.push(['Страница', esc(c.page || '—')]);
+
+      return '' +
+        '<div class="card order-card">' +
+          '<div class="order-head">' +
+            '<span class="order-number">Согласие №' + esc(c.id || '—') + '</span>' +
+            '<span class="pill pill-ok">Принято</span>' +
+          '</div>' +
+          '<dl class="details">' + rows.map(function (r) {
+            return '<div class="detail-row"><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>';
+          }).join('') + '</dl>' +
+        '</div>';
+    }).join('');
+  }
+
   function paintPill(el, flag) {
     if (!el) return;
     if (flag === true) { el.textContent = 'Подключено'; el.classList.add('pill-ok'); }
@@ -1973,9 +2084,53 @@
   }, CARDS_EVERY);
 
   /* =========================================================
+     18.1 СОГЛАСИЕ НА ОБРАБОТКУ ПЕРСОНАЛЬНЫХ ДАННЫХ (consent.js)
+     ========================================================= */
+
+  /* Подключает consent.js, если в index.html его нет (страницу править не нужно) */
+  function ensureConsentScript() {
+    const scripts = document.getElementsByTagName('script');
+    for (let i = 0; i < scripts.length; i++) {
+      const src = scripts[i].getAttribute('src') || '';
+      if (/(^|\/)consent\.js(\?|$)/.test(src)) return;
+    }
+    if ($('egaisConsentScript')) return;
+    const s = document.createElement('script');
+    s.id = 'egaisConsentScript';
+    s.src = 'consent.js';
+    document.body.appendChild(s);
+  }
+
+  /* Согласие считается данным, если consent.js сохранил отметку с той же версией */
+  function hasConsent() {
+    try {
+      const o = JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
+      return !!(o && o.version === CONSENT_VERSION && o.acceptedAt);
+    } catch (e) { return false; }
+  }
+
+  function showConsentModal() {
+    const m = $('consentModal');
+    if (!m) return false;
+    m.classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    return true;
+  }
+
+  /* Без согласия окно открывается снова, действие не выполняется */
+  function requireConsent() {
+    if (hasConsent()) return true;
+    showConsentModal();
+    return false;
+  }
+
+  /* =========================================================
      19. СТАРТ
      ========================================================= */
   async function init() {
+    /* Согласие на обработку ПД: подключаем consent.js, если он не подключён в index.html */
+    ensureConsentScript();
+
     /* Тема и флаги из кэша — сразу, чтобы не было мигания до ответа сервера */
     applyTheme(cachedDarkTheme());
     cloudUtmActive = readFlag(CLOUD_KEY);
