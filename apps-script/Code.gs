@@ -9,19 +9,20 @@
  *   4. Адрес Web App указан в script.js (DB_URL).
  *
  * Безопасность:
- *   Пароль администратора хранится ТОЛЬКО здесь — в виде SHA-256 хеша
- *   (соль + пароль). В открытом виде пароля нет ни в этом файле, ни в
- *   script.js. Вход — action 'adminLogin', дальше сервер выдаёт токен
- *   сессии, и все действия админки требуют этот токен.
+ *   Пароль администратора хранится ТОЛЬКО здесь — в виде SHA-256 хеша.
+ *   Вход — action 'adminLogin', дальше сервер выдаёт токен сессии,
+ *   и все действия админки требуют этот токен.
  *   BOT_TOKEN, CHAT_ID, AI_KEY — в ScriptProperties, наружу не отдаются.
  *
  * API:
  *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured, cloudUtmActive, maintenanceMode, darkTheme }
  *   POST /exec  { action: 'createOrder', address, clientId, createdAt }
+ *   POST /exec  { action: 'saveConsent', version, ip, country, city, model, browser, os, lang, screen, timezone, lat, lon, page }
  *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }   — публичный
- *   POST /exec  { action: 'adminLogin', password }                       — вход
+ *   POST /exec  { action: 'adminLogin', password }
  *   POST /exec  { action: 'adminCheck', session }
  *   POST /exec  { action: 'adminLogout', session }
+ *   POST /exec  { action: 'listConsents', session }
  *   POST /exec  { action: 'acceptOrder', session, id }
  *   POST /exec  { action: 'clearOrders', session }
  *   POST /exec  { action: 'saveTelegramSettings', session, botToken, chatId }
@@ -37,6 +38,11 @@
 var SHEET_NAME = 'orders';
 var HEADERS = ['id', 'address', 'createdAt', 'status', 'acceptedAt', 'clientId'];
 
+/* Лист согласий на обработку персональных данных */
+var SHEET_CONSENTS = 'consents';
+var CONSENT_HEADERS = ['id', 'acceptedAt', 'version', 'ip', 'country', 'city', 'region',
+                       'model', 'browser', 'os', 'lang', 'screen', 'timezone', 'lat', 'lon', 'page'];
+
 var PROP_TOKEN = 'BOT_TOKEN';
 var PROP_CHAT  = 'CHAT_ID';
 
@@ -45,33 +51,24 @@ var PROP_AI_KEY    = 'AI_KEY';
 var PROP_AI_MODEL  = 'AI_MODEL';
 var PROP_AI_PROMPT = 'AI_PROMPT';
 
-/* Статус «Облачный УТМ»: 'true' — активен, 'false' — не активен.
-   Если свойство не задано — считается активным. */
-var PROP_CLOUD_UTM = 'CLOUD_UTM_ACTIVE';
-
-/* Шуточный режим «Ведутся технические работы»: 'false' по умолчанию.
-   Отдельная настройка, с «Облачным УТМ» не связана. */
+var PROP_CLOUD_UTM   = 'CLOUD_UTM_ACTIVE';
 var PROP_MAINTENANCE = 'MAINTENANCE_MODE';
-
-/* Глобальная тёмная тема для всех пользователей: 'false' по умолчанию. */
-var PROP_DARK = 'DARK_THEME';
+var PROP_DARK        = 'DARK_THEME';
 
 var PROP_PWD_HASH = 'ADMIN_PASSWORD_HASH';
 var PWD_SALT = 'egais-utm-2026';
 
-/* SHA-256 от (PWD_SALT + пароль по умолчанию).
-   Сам пароль в файле не хранится. Сменить пароль можно из админ-панели. */
+/* SHA-256 от (PWD_SALT + пароль по умолчанию). Сам пароль в файле не хранится. */
 var DEFAULT_PWD_HASH = 'a63eaf534fcc300e9b90ef5505ebe43b8991af29d0856011f90fbc5a43f6a662';
 
 var SESSION_PREFIX = 'SESSION_';
-var SESSION_TTL_MS = 12 * 60 * 60 * 1000;   // сессия живёт 12 часов
-var LOGIN_MAX_FAILS = 5;                    // не больше 5 неудачных попыток
-var LOGIN_WINDOW_SEC = 60;                  // ...в минуту
+var SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+var LOGIN_MAX_FAILS = 5;
+var LOGIN_WINDOW_SEC = 60;
 
 var AI_URL_DEFAULT   = 'https://foundation-models.api.cloud.ru/v1/chat/completions';
 var AI_MODEL_DEFAULT = 'GigaChat/GigaChat-4-708B-A41';
 
-/* Универсальный системный промпт: ИИ-консультант отвечает на любые вопросы. */
 var AI_PROMPT_DEFAULT = 'Ты — вежливый и умный ИИ-консультант на сайте. Отвечай на русском языке, кратко, понятно и по делу на любые вопросы пользователя. Если не знаешь точного ответа — честно скажи об этом. Не ограничивайся темой ЕГАИС и УТМ; при вопросах о сайте и поддержке подскажи обратиться к кнопке «Техническая поддержка».';
 
 var ADMIN_URL = 'https://aleksandr0202.github.io/egais-utm/#admin';
@@ -115,6 +112,7 @@ function doPost(e) {
       return jsonOut({ ok: true });
     }
     if (action === 'createOrder') return createOrder_(data);
+    if (action === 'saveConsent') return saveConsent_(data);
     if (action === 'aiChat') return aiChat_(data);
 
     /* ---------- Действия админ-панели: только с токеном сессии ---------- */
@@ -122,6 +120,7 @@ function doPost(e) {
       if (!isSessionValid_(data.session)) {
         return jsonOut({ ok: false, error: 'NO_ACCESS' });
       }
+      if (action === 'listConsents') return listConsents_();
       if (action === 'acceptOrder') return acceptOrder_(data);
       if (action === 'clearOrders') return clearOrders_(data);
       if (action === 'saveTelegramSettings') return saveTelegramSettings_(data);
@@ -135,7 +134,6 @@ function doPost(e) {
       return jsonOut({ ok: false, error: 'Неизвестное действие: ' + action });
     }
 
-    /* Старый способ (перезапись всего списка без токена) больше не принимается */
     if (Array.isArray(data.orders)) {
       return jsonOut({ ok: false, error: 'Устаревший способ сохранения. Обновите страницу сайта.' });
     }
@@ -156,18 +154,12 @@ function props_() {
   return PropertiesService.getScriptProperties();
 }
 
-/** Статус «Облачный УТМ»: по умолчанию активен. */
 function isCloudUtmActive_() {
   var v = String(props_().getProperty(PROP_CLOUD_UTM) || '').trim().toLowerCase();
   if (v === 'false' || v === '0' || v === 'no') return false;
   return true;
 }
 
-/**
- * Сохранение статуса «Облачный УТМ» из админ-панели.
- * active: true — активен, false — не активен.
- * Вызывается только после проверки токена сессии (см. doPost).
- */
 function saveCloudUtmStatus_(data) {
   var active = data.active === true || data.active === 'true';
   props_().setProperty(PROP_CLOUD_UTM, active ? 'true' : 'false');
@@ -179,17 +171,11 @@ function saveCloudUtmStatus_(data) {
   });
 }
 
-/** Шуточный режим «Ведутся технические работы»: по умолчанию выключен. */
 function isMaintenanceMode_() {
   var v = String(props_().getProperty(PROP_MAINTENANCE) || '').trim().toLowerCase();
   return v === 'true' || v === '1' || v === 'yes';
 }
 
-/**
- * Включение/выключение режима «Ведутся технические работы» из админ-панели.
- * enabled: true — включить, false — выключить.
- * Вызывается только после проверки токена сессии (см. doPost).
- */
 function saveMaintenanceMode_(data) {
   var enabled = data.enabled === true || data.enabled === 'true';
   props_().setProperty(PROP_MAINTENANCE, enabled ? 'true' : 'false');
@@ -201,17 +187,11 @@ function saveMaintenanceMode_(data) {
   });
 }
 
-/** Глобальная тёмная тема: по умолчанию выключена. */
 function isDarkTheme_() {
   var v = String(props_().getProperty(PROP_DARK) || '').trim().toLowerCase();
   return v === 'true' || v === '1' || v === 'yes';
 }
 
-/**
- * Включение/выключение глобальной тёмной темы из админ-панели.
- * enabled: true — тёмная тема для всех, false — светлая.
- * Вызывается только после проверки токена сессии (см. doPost).
- */
 function saveDarkTheme_(data) {
   var enabled = data.enabled === true || data.enabled === 'true';
   props_().setProperty(PROP_DARK, enabled ? 'true' : 'false');
@@ -224,10 +204,84 @@ function saveDarkTheme_(data) {
 }
 
 /* ---------------------------------------------------------
+   Согласия на обработку персональных данных (лист consents)
+   --------------------------------------------------------- */
+
+function getConsentSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(SHEET_CONSENTS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_CONSENTS);
+    sh.getRange(1, 1, 1, CONSENT_HEADERS.length).setValues([CONSENT_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.getRange('B:B').setNumberFormat('@');
+  }
+  return sh;
+}
+
+/** Публичное действие: записать факт согласия посетителя. */
+function saveConsent_(data) {
+  var sh = getConsentSheet_();
+  var n = Math.max(sh.getLastRow(), 1);          // первая запись — 0001
+  var id = ('000' + n).slice(-4);
+
+  sh.appendRow([
+    id,
+    new Date().toISOString(),
+    String(data.version == null ? '1' : data.version).slice(0, 20),
+    String(data.ip == null ? '' : data.ip).slice(0, 60),
+    String(data.country == null ? '' : data.country).slice(0, 80),
+    String(data.city == null ? '' : data.city).slice(0, 120),
+    String(data.region == null ? '' : data.region).slice(0, 120),
+    String(data.model == null ? '' : data.model).slice(0, 120),
+    String(data.browser == null ? '' : data.browser).slice(0, 160),
+    String(data.os == null ? '' : data.os).slice(0, 120),
+    String(data.lang == null ? '' : data.lang).slice(0, 40),
+    String(data.screen == null ? '' : data.screen).slice(0, 40),
+    String(data.timezone == null ? '' : data.timezone).slice(0, 60),
+    data.lat == null ? '' : String(data.lat),
+    data.lon == null ? '' : String(data.lon),
+    String(data.page == null ? '' : data.page).slice(0, 200)
+  ]);
+
+  return jsonOut({ ok: true, id: id, count: sh.getLastRow() - 1 });
+}
+
+/** Админское действие: список согласий. */
+function listConsents_() {
+  var sh = getConsentSheet_();
+  var values = sh.getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < values.length; i++) {
+    var r = values[i];
+    if (!r[0] && !r[1]) continue;
+    out.push({
+      id: String(r[0]),
+      acceptedAt: toIso(r[1]),
+      version: String(r[2]),
+      ip: String(r[3]),
+      country: String(r[4]),
+      city: String(r[5]),
+      region: String(r[6]),
+      model: String(r[7]),
+      browser: String(r[8]),
+      os: String(r[9]),
+      lang: String(r[10]),
+      screen: String(r[11]),
+      timezone: String(r[12]),
+      lat: String(r[13]),
+      lon: String(r[14]),
+      page: String(r[15])
+    });
+  }
+  return jsonOut({ ok: true, consents: out, count: out.length });
+}
+
+/* ---------------------------------------------------------
    Авторизация администратора
    --------------------------------------------------------- */
 
-/** SHA-256 в hex. */
 function sha256Hex_(text) {
   var bytes = Utilities.computeDigest(
     Utilities.DigestAlgorithm.SHA_256,
@@ -242,7 +296,6 @@ function sha256Hex_(text) {
   return out;
 }
 
-/** Текущий хеш пароля: из ScriptProperties, иначе встроенный (пароль по умолчанию). */
 function adminHash_() {
   return String(props_().getProperty(PROP_PWD_HASH) || '').trim() || DEFAULT_PWD_HASH;
 }
@@ -252,7 +305,6 @@ function isPasswordOk_(pwd) {
   return sha256Hex_(PWD_SALT + String(pwd)) === adminHash_();
 }
 
-/* Ограничение попыток входа: не больше LOGIN_MAX_FAILS за LOGIN_WINDOW_SEC секунд */
 function loginFails_() {
   var v = CacheService.getScriptCache().get('login_fails');
   var n = parseInt(v || '0', 10);
@@ -273,7 +325,6 @@ function createSession_() {
   var expires = Date.now() + SESSION_TTL_MS;
   p.setProperty(SESSION_PREFIX + token, String(expires));
 
-  /* Заодно выкидываем просроченные сессии */
   try {
     var all = p.getProperties();
     var now = Date.now();
@@ -306,7 +357,6 @@ function dropAllSessions_() {
   }
 }
 
-/** Вход в админ-панель: пароль проверяется только здесь. */
 function adminLogin_(data) {
   if (loginFails_() >= LOGIN_MAX_FAILS) {
     return jsonOut({ ok: false, error: 'Слишком много попыток входа. Повторите через минуту.' });
@@ -330,7 +380,6 @@ function adminLogin_(data) {
   });
 }
 
-/** Смена пароля (только по токену сессии, старый пароль обязателен). */
 function changePassword_(data) {
   var oldPwd = data.oldPassword == null ? '' : String(data.oldPassword);
   var newPwd = data.newPassword == null ? '' : String(data.newPassword);
@@ -343,7 +392,7 @@ function changePassword_(data) {
   }
 
   props_().setProperty(PROP_PWD_HASH, sha256Hex_(PWD_SALT + newPwd));
-  dropAllSessions_();   // все старые сессии больше не действуют
+  dropAllSessions_();
 
   return jsonOut({ ok: true, relogin: true });
 }
@@ -370,7 +419,6 @@ function createOrder_(data) {
   var clientId = String(data.clientId == null ? '' : data.clientId).trim().slice(0, 80);
   var orders = readOrders();
 
-  /* Повторная отправка офлайн-заявки — не создаём дубль */
   if (clientId) {
     for (var i = 0; i < orders.length; i++) {
       if (orders[i].clientId && orders[i].clientId === clientId) {
@@ -400,7 +448,6 @@ function createOrder_(data) {
   orders.push(order);
   writeOrders(orders);
 
-  /* Уведомление в Telegram — ошибки не мешают сохранению */
   try { notifyNewOrders_([order]); } catch (errTg) {}
 
   return jsonOut({
@@ -465,10 +512,6 @@ function isTelegramConfigured_() {
   return !!(c.token && c.chatId);
 }
 
-/**
- * Сохранение токена и Chat ID из админ-панели.
- * Пустые значения не затирают уже сохранённые. clear:true — очистить оба.
- */
 function saveTelegramSettings_(data) {
   var p = props_();
 
@@ -478,7 +521,6 @@ function saveTelegramSettings_(data) {
     return jsonOut({ ok: true, telegramConfigured: false, cleared: true });
   }
 
-  /* Токен бота приходит в поле botToken (поле session занято токеном сессии) */
   var botToken = data.botToken != null ? String(data.botToken).trim()
                : (data.token != null ? String(data.token).trim() : '');
   var chatId = data.chatId == null ? '' : String(data.chatId).trim();
@@ -489,7 +531,6 @@ function saveTelegramSettings_(data) {
   return jsonOut({ ok: true, telegramConfigured: isTelegramConfigured_() });
 }
 
-/** Тестовое сообщение «✅ Тест связи ЕГАИС УТМ работает». */
 function testTelegram_() {
   var cfg = getTelegramConfig_();
   if (!cfg.token || !cfg.chatId) {
@@ -500,7 +541,6 @@ function testTelegram_() {
   return jsonOut({ ok: false, error: res.error || 'Не удалось отправить сообщение' });
 }
 
-/** Отправка сообщения в Telegram. */
 function sendTelegram_(token, chatId, html, replyMarkup) {
   try {
     var payload = {
@@ -530,7 +570,6 @@ function sendTelegram_(token, chatId, html, replyMarkup) {
   }
 }
 
-/** Уведомления по новым заявкам. */
 function notifyNewOrders_(list) {
   var cfg = getTelegramConfig_();
   if (!cfg.token || !cfg.chatId) return;
@@ -544,11 +583,10 @@ function notifyNewOrders_(list) {
 
     var markup = { inline_keyboard: [[ { text: 'Открыть админ-панель', url: ADMIN_URL } ]] };
 
-    try { sendTelegram_(cfg.token, cfg.chatId, text, markup); } catch (err) { /* не мешаем */ }
+    try { sendTelegram_(cfg.token, cfg.chatId, text, markup); } catch (err) {}
   }
 }
 
-/** Экранирование HTML для parse_mode: 'HTML' (&, <, >). */
 function escapeHtml_(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;')
@@ -556,7 +594,6 @@ function escapeHtml_(s) {
     .replace(/>/g, '&gt;');
 }
 
-/** Время заявки по Москве: дд.мм.гггг ЧЧ:ММ */
 function formatRu_(iso) {
   var d = new Date(iso);
   if (isNaN(d.getTime())) return String(iso == null ? '' : iso);
@@ -568,8 +605,7 @@ function formatRu_(iso) {
 }
 
 /* ---------------------------------------------------------
-   ИИ: ИИ-консультант (Cloud.ru Foundation Models, OpenAI-совместимый API)
-   Ключ хранится в ScriptProperties и НЕ возвращается в браузер.
+   ИИ: ИИ-консультант (Cloud.ru Foundation Models)
    --------------------------------------------------------- */
 
 function getAiConfig_() {
@@ -587,12 +623,6 @@ function isAiConfigured_() {
   return !!(c.url && c.key && c.model);
 }
 
-/**
- * Сохранение настроек ИИ из админ-панели.
- * Пустой ключ не затирает сохранённый. clear:true — стереть ключ.
- * Пустой системный промпт стирает сохранённый: тогда getAiConfig_()
- * подставит AI_PROMPT_DEFAULT.
- */
 function saveAiSettings_(data) {
   var p = props_();
 
@@ -617,7 +647,6 @@ function saveAiSettings_(data) {
   return jsonOut({ ok: true, aiConfigured: isAiConfigured_() });
 }
 
-/** Вызов Cloud.ru Foundation Models (Chat Completions, OpenAI-совместимый). */
 function callAi_(messages) {
   var cfg = getAiConfig_();
   if (!cfg.key) return { ok: false, error: 'API-ключ не сохранён' };
@@ -667,7 +696,6 @@ function callAi_(messages) {
   }
 }
 
-/** Короткий тестовый запрос к ИИ. */
 function testAi_() {
   var cfg = getAiConfig_();
   if (!cfg.key) {
@@ -683,7 +711,6 @@ function testAi_() {
   return jsonOut({ ok: false, error: res.error });
 }
 
-/** Чат: история сообщений от клиента + системный промпт. Публичное действие. */
 function aiChat_(data) {
   var cfg = getAiConfig_();
   if (!cfg.key) {
@@ -714,7 +741,6 @@ function aiChat_(data) {
    Лист orders
    --------------------------------------------------------- */
 
-/** Лист 'orders' с шапкой; создаётся при первом обращении. */
 function getSheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(SHEET_NAME);
@@ -729,7 +755,6 @@ function getSheet() {
     return sh;
   }
 
-  /* Миграция старой таблицы: добавить колонку clientId в F */
   var lastCol = HEADERS.length;
   var head = sh.getRange(1, 1, 1, lastCol).getValues()[0];
   if (String(head[lastCol - 1] || '') === '' && sh.getLastRow() >= 0) {
@@ -790,7 +815,6 @@ function writeOrders(list) {
   if (rows.length) sh.getRange(2, 1, rows.length, HEADERS.length).setValues(rows);
 }
 
-/** Date → ISO-строка; строка → строка (если это дата — приводится к ISO). */
 function toIso(v) {
   if (v instanceof Date) return isNaN(v.getTime()) ? '' : v.toISOString();
   if (v == null || v === '') return '';
