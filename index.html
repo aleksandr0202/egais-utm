@@ -366,7 +366,39 @@
   </aside>
 </div>
 
-<!-- Модальное окно: «Накладные поставщиков» (пункт меню «Накладные поставщиков») -->
+<!-- Модальное окно: согласие на обработку персональных данных -->
+<div class="modal hidden" id="consentModal" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+  <div class="modal-backdrop"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 class="modal-title" id="consentTitle">Согласие на обработку персональных данных</h3>
+    </div>
+    <div class="modal-body consent-body">
+      <p class="consent-lead">Чтобы пользоваться сервисом, подтвердите согласие на обработку данных.</p>
+
+      <p class="consent-sub">Какие данные собираются:</p>
+      <ul class="consent-list">
+        <li>модель устройства и характеристики экрана;</li>
+        <li>браузер и операционная система;</li>
+        <li>язык интерфейса и часовой пояс;</li>
+        <li>IP-адрес, страна, регион и город (определяются по IP);</li>
+        <li>географические координаты — только если вы разрешите доступ к геолокации;</li>
+        <li>дата и время согласия, страница, на которой оно дано.</li>
+      </ul>
+
+      <p class="consent-sub">Зачем это нужно:</p>
+      <p class="consent-text">Чтобы принять и обработать заявку, обеспечить работу сервиса и связаться с вами. Данные хранятся в защищённой Google Таблице оператора сервиса. Согласие можно отозвать в любой момент — напишите на itcom48@mail.ru.</p>
+
+      <p class="consent-note">Шаблон для ознакомления: перед публичным использованием проверьте текст у юриста и уведомите Роскомнадзор об обработке персональных данных (152-ФЗ).</p>
+
+      <button type="button" class="btn btn-primary btn-block" id="consentAccept">Принять и продолжить</button>
+      <button type="button" class="btn btn-ghost btn-block" id="consentDecline">Отклонить</button>
+      <p class="refresh-note" id="consentNote" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно: «Накладные поставщиков» -->
 <div class="modal hidden" id="invoicesModal" role="dialog" aria-modal="true" aria-labelledby="invoicesModalTitle">
   <div class="modal-backdrop" data-close="invoicesModal"></div>
   <div class="modal-card">
@@ -446,7 +478,7 @@
   </div>
 </div>
 
-<!-- Модальное окно: «Тарифы» (пункт меню «Тарифы») -->
+<!-- Модальное окно: «Тарифы» -->
 <div class="modal hidden" id="tariffsModal" role="dialog" aria-modal="true" aria-labelledby="tariffsModalTitle">
   <div class="modal-backdrop" data-close="tariffsModal"></div>
   <div class="modal-card">
@@ -526,7 +558,7 @@
   </div>
 </div>
 
-<!-- Модальное окно: «Как это работает» (кнопка под названием в шапке) -->
+<!-- Модальное окно: «Как это работает» -->
 <div class="modal hidden" id="howModal" role="dialog" aria-modal="true" aria-labelledby="howModalTitle">
   <div class="modal-backdrop" data-close="howModal"></div>
   <div class="modal-card">
@@ -573,7 +605,7 @@
   </div>
 </div>
 
-<!-- Модальное окно: «Ведутся технические работы» (шуточный режим, maintenanceMode === true) -->
+<!-- Модальное окно: «Ведутся технические работы» -->
 <div class="modal hidden" id="maintModal" role="dialog" aria-modal="true" aria-labelledby="maintModalTitle">
   <div class="modal-backdrop" data-close="maintModal"></div>
   <div class="modal-card">
@@ -589,7 +621,6 @@
           <rect x="0" y="0" width="340" height="200" rx="12" fill="#eaf2fb"/>
           <rect x="0" y="170" width="340" height="30" fill="#d7e5f4"/>
 
-          <!-- сервер -->
           <g class="maint-sway maint-sway-3">
             <rect x="16" y="60" width="58" height="110" rx="8" fill="#2b5a8f"/>
             <rect x="23" y="70" width="44" height="20" rx="4" fill="#3f74b0"/>
@@ -605,7 +636,6 @@
             </g>
           </g>
 
-          <!-- первый мужик с бутылкой «Квас» -->
           <g class="maint-sway">
             <ellipse cx="120" cy="172" rx="34" ry="7" fill="#c3d6ea"/>
             <rect x="100" y="128" width="40" height="44" rx="12" fill="#4a7fb5"/>
@@ -617,15 +647,10 @@
             <rect x="136" y="134" width="12" height="26" rx="4" fill="#7a4a1e"/>
             <rect x="138" y="140" width="8" height="12" rx="2" fill="#fff3d6"/>
             <text x="142" y="149" font-size="5" text-anchor="middle" fill="#7a4a1e" font-family="Arial, sans-serif">Квас</text>
-            <g class="maint-bubble">
-              <circle cx="152" cy="128" r="3.5" fill="#ffffff" opacity=".9"/>
-            </g>
-            <g class="maint-bubble maint-bubble-2">
-              <circle cx="158" cy="118" r="2.5" fill="#ffffff" opacity=".8"/>
-            </g>
+            <g class="maint-bubble"><circle cx="152" cy="128" r="3.5" fill="#ffffff" opacity=".9"/></g>
+            <g class="maint-bubble maint-bubble-2"><circle cx="158" cy="118" r="2.5" fill="#ffffff" opacity=".8"/></g>
           </g>
 
-          <!-- второй мужик с бутылкой «Лимонад» и большим пальцем вверх -->
           <g class="maint-sway maint-sway-2">
             <ellipse cx="212" cy="172" rx="34" ry="7" fill="#c3d6ea"/>
             <rect x="192" y="126" width="40" height="46" rx="12" fill="#3f8f6e"/>
@@ -641,7 +666,6 @@
             <rect x="238" y="108" width="10" height="16" rx="5" fill="#f2c9a0"/>
           </g>
 
-          <!-- третий мужик -->
           <g class="maint-sway maint-sway-3">
             <ellipse cx="286" cy="172" rx="30" ry="6" fill="#c3d6ea"/>
             <rect x="268" y="134" width="36" height="38" rx="11" fill="#8a5a9e"/>
@@ -651,12 +675,9 @@
             <circle cx="281" cy="119" r="1.5" fill="#2b2b2b"/>
             <circle cx="291" cy="119" r="1.5" fill="#2b2b2b"/>
             <rect x="300" y="140" width="10" height="22" rx="4" fill="#7a4a1e"/>
-            <g class="maint-bubble maint-bubble-3">
-              <circle cx="316" cy="132" r="3" fill="#ffffff" opacity=".85"/>
-            </g>
+            <g class="maint-bubble maint-bubble-3"><circle cx="316" cy="132" r="3" fill="#ffffff" opacity=".85"/></g>
           </g>
 
-          <!-- гаечный ключ на полу -->
           <g transform="rotate(-14 160 178)">
             <rect x="140" y="176" width="44" height="6" rx="3" fill="#9fb3c8"/>
             <circle cx="186" cy="179" r="8" fill="#9fb3c8"/>
@@ -682,7 +703,7 @@
   </div>
 </div>
 
-<!-- Модальное окно: ИИ-консультант (открывается из меню «ЕГАИС-Гид») -->
+<!-- Модальное окно: ИИ-консультант -->
 <div class="modal hidden" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
   <div class="modal-backdrop" data-close="aiModal"></div>
   <div class="modal-card modal-chat">
