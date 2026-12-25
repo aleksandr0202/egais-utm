@@ -1213,6 +1213,51 @@ button { font: inherit; }
   100% { transform: translateY(-18px) scale(1.15); opacity: 0; }
 }
 
+/* ---------- Окно согласия на обработку персональных данных ---------- */
+#consentModal { z-index: 1500; }
+#consentModal .modal-card { max-width: 480px; }
+
+.consent-body { font-size: 13.3px; line-height: 1.45; color: #22303e; }
+.consent-lead {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #d7e7f8;
+  background: #eef4fb;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #2b3d51;
+}
+.consent-sub {
+  margin: 12px 0 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.consent-list { margin: 0 0 10px; padding: 0; list-style: none; }
+.consent-list li {
+  position: relative;
+  padding-left: 16px;
+  margin-bottom: 4px;
+  font-size: 12.8px;
+  line-height: 1.4;
+}
+.consent-list li:last-child { margin-bottom: 0; }
+.consent-list li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.consent-text { margin: 0 0 8px; font-size: 12.6px; color: #33475b; }
+.consent-note { margin: 8px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.consent-actions { margin-top: 14px; }
+.consent-actions .btn + .btn { margin-top: 10px; }
+
 /* ---------- Подвал ---------- */
 .app-footer {
   text-align: center;
@@ -1376,6 +1421,13 @@ body.theme-dark .btn-primary:disabled { background: #334155; color: #94a3b8; }
 body.theme-dark .btn-danger-ghost { color: #f87171; border-color: #7f2f2f; }
 body.theme-dark .btn-danger-ghost:hover { background: #3b1a1a; }
 body.theme-dark .field:focus { background: #0f172a; box-shadow: 0 0 0 3px rgba(30, 136, 229, .25); }
+
+/* Окно согласия в тёмной теме */
+body.theme-dark .consent-body { color: var(--text); }
+body.theme-dark .consent-lead { background: #16243a; border-color: #2b4466; color: #d7e3f2; }
+body.theme-dark .consent-sub { color: #8ec5ff; }
+body.theme-dark .consent-text { color: #cbd5e1; }
+body.theme-dark .consent-note { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   .screen.is-active, .modal-backdrop, .modal-card, .bubble, .drawer-panel, .drawer-backdrop { animation: none; }
