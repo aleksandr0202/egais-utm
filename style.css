@@ -638,17 +638,21 @@ button { font: inherit; }
   background: rgba(11, 34, 62, .48);
   animation: fadeIn .2s ease both;
 }
+
+/* Панель меню — «плавающая карточка»: отступы от краёв экрана и
+   скругление со всех сторон (не во всю высоту, не квадратная). */
 .drawer-panel {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(310px, 86vw);
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: min(310px, 88vw);
   display: flex;
   flex-direction: column;
   background: var(--card);
-  border-left: 1px solid var(--border);
-  box-shadow: -12px 0 34px rgba(16, 42, 76, .22);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: -10px 0 34px rgba(16, 42, 76, .22), 0 10px 30px rgba(16, 42, 76, .14);
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   animation: drawerIn .26s ease both;
@@ -656,6 +660,16 @@ button { font: inherit; }
   isolation: isolate;
 }
 @keyframes drawerIn { from { transform: translateX(100%); } to { transform: none; } }
+
+@media (max-width: 400px) {
+  .drawer-panel {
+    top: 6px;
+    right: 6px;
+    bottom: 6px;
+    width: min(310px, 90vw);
+    border-radius: 18px;
+  }
+}
 
 /* Водяной знак под содержимым меню: повторяющиеся бледные надписи
    «ЕГАИС Cloud», наклонённые наискосок. Встроенный SVG, без внешних файлов. */
@@ -681,6 +695,7 @@ button { font: inherit; }
   gap: 10px;
   padding: 14px 14px 12px 16px;
   border-bottom: 1px solid var(--border);
+  border-radius: 20px 20px 0 0;
 }
 .drawer-title {
   font-size: 16px;
@@ -688,7 +703,14 @@ button { font: inherit; }
   color: var(--primary);
 }
 
-.drawer-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 0 14px; }
+.drawer-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 0 14px;
+  border-radius: 0 0 20px 20px;
+}
 
 .drawer-group { border-bottom: 1px solid var(--border); }
 .drawer-item,
@@ -1286,7 +1308,11 @@ body.theme-dark .how-lead { background: #16243a; border-color: #2b4466; color: #
 body.theme-dark .support-lead { background: #16243a; }
 
 /* Панель меню в тёмной теме — как все карточки сайта */
-body.theme-dark .drawer-panel { background: #1e293b; border-left-color: #334155; }
+body.theme-dark .drawer-panel {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: -10px 0 34px rgba(0, 0, 0, .45), 0 10px 30px rgba(0, 0, 0, .35);
+}
 body.theme-dark .drawer-title { color: #8ec5ff; }
 body.theme-dark .drawer-panel::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='130' viewBox='0 0 220 130'%3E%3Cg transform='rotate(-24 110 65)' fill='%23ffffff' fill-opacity='.055' font-family='Arial,Helvetica,sans-serif' font-size='15' font-weight='700'%3E%3Ctext x='-8' y='52'%3E%D0%95%D0%93%D0%90%D0%98%D0%A1%20Cloud%3C/text%3E%3Ctext x='100' y='100'%3E%D0%95%D0%93%D0%90%D0%98%D0%A1%20Cloud%3C/text%3E%3C/g%3E%3C/svg%3E");
