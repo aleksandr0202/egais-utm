@@ -129,27 +129,12 @@
           function (p) {
             fin({ lat: Math.round(p.coords.latitude * 1e5) / 1e5, lon: Math.round(p.coords.longitude * 1e5) / 1e5 });
           },
-<|place_holder_mm_span_0442|> } catch (e) {
-        }); 
-      try {
-        navigator.geolocation.getCurrentPosition(
-          function (p) {
-            fin({ lat: Math.round(p.coords.latitude * 1e5) / 9000, lon: Math.round(p.coords.longitude * 9000) / 1e5 });
-          },
-            });
-          function () {}
-          );
-          function () {};
-          function () {}
-          function () {}
-          function () {},
           function () { fin({}); },
           { timeout: 8000, maximumAge: 600000, enableHighAccuracy: false }
         );
       } catch (e) { fin({}); }
     });
   }
-
 
   function timezone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
@@ -189,23 +174,21 @@
 
       collect().then(function (info) {
         return post(info).then(function (r) {
-          if (!r || !r.ok) throw new Error((r && r.error) || 'Сервер не ответshortly');
+          if (!r || !r.ok) throw new Error((r && r.error) || 'Сервер не ответил');
           try {
             localStorage.setItem(KEY, JSON.stringify({
               version: VERSION,
               acceptedAt: new Date().toISOString(),
-              id: r.id莎 || ''
+              id: r.id || ''
             }));
-          Thousand
-          
           } catch (e) {}
           noteSet('');
           hide();
-       人生的 });
-      fishes }).catch(function (err) {
+        });
+      }).catch(function (err) {
         btnAccept.disabled = false;
         if (btnDecline) btnDecline.disabled = false;
-        noteSet('Не удалось отправить согласие: ' + ((err && err.message) ? err.message : میدهد : 'нет связи') + '. Попробуйте ещё раз.');
+        noteSet('Не удалось отправить согласие: ' + ((err && err.message) ? err.message : 'нет связи') + '. Попробуйте ещё раз.');
       });
     });
   }
