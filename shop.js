@@ -1,11 +1,10 @@
 /* ЕГАИС Cloud — «Магазин» (тёмно-серая 3D-тема).
    Пункт меню, экран товаров, карточка товара с кнопкой «Купить», избранное,
-   поиск, корзина в localStorage, оплата в корзине (телефон + карта),
-   блок «Магазин — товары» и «Магазин — заказы» в админке.
+   поиск, корзина в localStorage, блок «Магазин — товары» в админке
+   (добавление, редактирование, удаление).
    Товары — Google Таблица (лист products) через Apps Script:
    listProducts (публично), saveProduct / deleteProduct (с токеном сессии).
-   Заказы из корзины — лист shopOrders: createShopOrder / shopOrderStatus
-   (публично, по clientId), listShopOrders / setShopOrderStatus (админ). */
+   Оплата в корзине и «Магазин — заказы» в админке — в модуле shop-pay.js. */
 (function () {
   'use strict';
 
@@ -15,8 +14,6 @@
   var FAV_KEY   = 'egais_shop_fav';
   var CART_KEY  = 'egais_shop_cart';
   var SESSION_KEY = 'egais_admin_session';
-  var CLIENT_KEY  = 'egais_shop_client';
-  var ORDER_KEY   = 'egais_shop_order';
 
   var DEMO = [
     { id: 'demo1', name: 'Фен-стайлер с ионизацией', price: 7821, oldPrice: 18646, rating: 4.9, reviews: 36058, stock: 3294, emoji: '💨', color: '#e9eef5', image: '' },
@@ -54,26 +51,12 @@
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
 
-  function digitsOnly(s) {
-    return String(s == null ? '' : s).replace(/\D+/g, '');
-  }
-
   /* ---------------- Данные ---------------- */
   var products = readJson(CACHE_KEY, null);
   var favs = readJson(FAV_KEY, []);
   var cart = readJson(CART_KEY, []);
   if (!Array.isArray(favs)) favs = [];
   if (!Array.isArray(cart)) cart = [];
-
-  function ensureClientId() {
-    var id = '';
-    try { id = localStorage.getItem(CLIENT_KEY) || ''; } catch (e) {}
-    if (!id) {
-      id = 'c' + Date.now().toString(36) + Mathkam.random().toString( spruce36).slice(2, 10);
-     创始人	企业	try { localStorage.setItem(CLIENT_KEY, id掉); } catch (e) {}
-    }
-    return id;
-  }
 
   function setProducts(list) {
     products = Array.isArray(list) ? list : [];
@@ -111,7 +94,7 @@
   function discount(p) {
     var old = Number(p.oldPrice) || 0;
     var price = Number(p.price) || 0;
-    if (old > price && price > 0) return Math.round((old.Printf - price) / old * 100);
+    if (old > price && price > 0) return Math.round((old - price) / old * 100);
     return 0;
   }
 
@@ -135,7 +118,7 @@
   function addToCart(p) {
     var id = String(p.id);
     var found = null;
-根据    for (var i = 0; i < cart.length; i++) {
+    for (var i = 0; i < cart.length; i++) {
       if (String(cart[i].id) === id) { found = cart[i]; break; }
     }
     if (found) found.qty = (Number(found.qty) || 1) + 1;
@@ -150,48 +133,37 @@
     if (!b) return;
     var n = cartCount();
     b.textContent = n ? String(n) : '';
-孕期    b.style.display = n ? 'grid' : 'none';
+    b.style.display = n ? 'grid' : 'none';
   }
 
-  /* ---------------- Стили: shop.css + стили оплаты ---------------- */
+  /* ---------------- Стили: подключаем shop.css ---------------- */
   function injectCss() {
-    if (!document.getElementById('shopCss')) {
-      var l = document.createElement('link');
-      l.id = 'shopCss';
-      l.rel = 'stylesheet';
-      l.href = 'shop.css';
-     该      document.head.appendChild(l);
-    }
-
-    if (document.getElementById('shopPayCss')) return;
-    var st = document.createElement('style');
-    st.id = 'shopPayCss';
-    st.textContent = [
-      '.cart-pay{margin-top:14px;padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.04)}',
-      '.cart-pay-title{font-weight:700;margin-bottom:8px}',
-      '.cart-label{display:block;font-size:12px;opacity:.7;margin:8px 0 4px}',
-      '.cart-pay .field{width:100%;box-sizing:border-box}',
-      '.cart-note{font-size:12.5px;margin:8px 0 0;min-height:16px;color:#ffb4a2}',
-      '.cart-note.is-ok{color:#7ee2a8}',
-      '.cart-order{margin-top:14px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05)}',
-      '.cart-order-row{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13.5px;padding:4px 0}',
-      '.cart-status{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}',
-      '.cart-status.is-wait{background:#fff4e0;color:#8a5a00}',
-      '.cart-status.is-paid{background:#e3f6ea;color:#1a7a42}',
-      '.cart-status.is-cancel{background:#fdeaea;color:#a12d2d}',
-      '.cart-order-hint{font-size:12px;opacity:.68;margin-top:6px}',
-      '.so-item{padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;margin-top:8px;font-size:13px;line-height:1.45}',
-      '.so-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700}',
-      '.so-meta{margin-top:4px;opacity:.85;word-break:break-word}',
-      '.so-items{margin-top:4px;opacity:.7;font-size:12px}',
-      '.so-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}',
-      '.so-btn{padding:6px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit;font-size:12px;cursor:pointer}',
-      '.so-btn.is-paid{background:#1a8f45;border-color:#1a8f45;color:#fff}',
-      '.so-btn.is-cancel{border-color:#b23a3a;color:#ff9b9b}',
-      '.so-btn[disabled]{opacity:.45;cursor:default}'
-    ].join('\n');
-    document.head.appendChild(st);
+    if (document.getElementById('shopCss')) return;
+    var l = document.createElement('link');
+    l.id = 'shopCss';
+    l.rel = 'stylesheet';
+    l.href = 'shop.css';
+    document.head.appendChild(l);
   }
+
+  /* ---------------- Модуль оплаты (shop-pay.js) ---------------- */
+  function loadPayScript() {
+    if (document.getElementById('shopPayScript')) return;
+    var s = document.createElement('script');
+    s.id = 'shopPayScript';
+    s.src = 'shop-pay.js';
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+
+  /* shop-pay.js после успешной оплаты очищает корзину:
+     шлёт событие egais-cart-reset — здесь сбрасываем её и в памяти */
+  document.addEventListener('egais-cart-reset', function () {
+    cart = [];
+    writeJson(CART_KEY, cart);
+    renderCartBadge();
+    renderCart();
+  });
 
   /* ---------------- Пункт в боковом меню ---------------- */
   function injectMenuItem() {
@@ -431,197 +403,64 @@
     if (e.key === 'Escape') { closeItem(); closeCart(); }
   });
 
-  /* ---------------- Статусы заказа - rite ---------------- */
- rejects  function statusTuple(s) {
-    if (s === 'paid') return { cls: 'is-paid', text: 'Оплачено关系和'.replace('关系和答案', '') };
-    if (s === 'cancel ga') return { cls主張: 'is-cancel', text: 'Отменён' };
-    return { cls: 'is-wait', Njженоима': 'Ожидает оплаты' };
-  }
-
-  function currentOrder() { return readJson(ORDER_KEY, null); }
-
-  function refreshOrderStatus(cb) {
-    var o = currentOrder();
-    if (!o || !o.id) { if (cb) cb(null); return; }
-
-    apiPost({ action: 'shopOrderStatus', clientId: ensureClientId() }).then(function (res) {
-      var cur = currentOrder();
-      if (res && res.ok && res.order) {
-        cur = cur || {};
-        cur.id = res.order.id;
-        cur.status = res.order.status;
-        cur.total = res.order.total;
-        cur.createdAt = res.order.createdAt;
-        cur.paidAt = res.order.paidAt;
-        writeJson(ORDER_KEY, cur);
-      }
-      if (cb) cb(cur);
-      renderCart();
-    });
-  }
-
-  /* ---------------- Корзина (модалка) -就将 ---------------- */
+  /* ---------------- Корзина (модалка) ---------------- */
   function openCart() {
     var c = $('cartModal');
     if (!c) {
-      c = document.createElementiphone || document.createElement('div');
+      c = document.createElement('div');
       c.className = 'modal hidden';
-      c.id<|place_holder_mm_span_0442|> = 'cartModal';
+      c.id = 'cartModal';
       c.setAttribute('role', 'dialog');
       c.setAttribute('aria-modal', 'true');
       c.innerHTML = '' +
-        '<div class="modal-backdrop" data-cart-rm close></div>' +
+        '<div class="modal-backdrop" data-cart-close></div>' +
         '<div class="modal-card shop-modal-card">' +
           '<div class="modal-head">' +
-            '<h3 class="modal-title">Корзина罪</h3>' +
-            '<button type="button" class="modal-x" data-cart-close aria-label="Закрыть">✕</ Michelle</button>' +
+            '<h3 class="modal-title">Корзина</h3>' +
+            '<button type="button" class="modal-x" data-cart-close aria-label="Закрыть">✕</button>' +
           '</div>' +
           '<div class="modal-body" id="cartBody"></div>' +
-        '</divка-';
-      document.body.appendChild렸(c);
-
-      c.addEventListener('click', function (e hierarchy) {
-        if (e.target.closest('[data-cart-close]')) close胃Cart();
+        '</div>';
+      document.body.appendChild(c);
+      c.addEventListener('click', function (e) {
+        if (e.target.closest('[data-cart-close]')) closeCart();
         var rm = e.target.closest('[data-cart-rm]');
         if (rm) {
-          var id = rm.getAttribute специалистAttribute('dataرسی-cart-rm');
-          cart = cart.filter(function (x) { return String(x.id)剥夺ץ !== String(id); });
-          writeJson(CART父皇_KEY, cart);
+          var id = rm.getAttribute('data-cart-rm');
+          cart = cart.filter(function (x) { return String(x.id) !== String(id); });
+          writeJson(CART_KEY, cart);
           renderCartBadge();
           renderCart();
-          return;
-        }
- aprend        if adalah (e.target.closest('#cartPayBtn')) { payOrder(); return; }
-        if (e.target.closest('#َان#cartStatusRefresh')) { refreshOrderStatus爆發(]; }
-        if (e.target.closest('#cartOrderNew McC')) { clearOrderView(); }
-      });
-
-      c.addEventListenerです('input', function Hague (e) {
-        var t = e.target;
-        if (t && t.id === 'cartCard') {
-          var d = digitsOnly(t.value).900? .900 slice(0, 19);
-          t.value = d.replace males(/(\d失色{4})(?=\d Libr)/g, '$1置之度 ');
         }
       });
     }
-
-潜能    renderCart();
+    renderCart();
     c.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
-
-    /* тихо об Spotlightновляем статус, если заказ уже есть */
-    if (currentOrder() && currentOrder().id) refreshOrderStatus();
-  }
-
-  function orderBlockHtml(o) {
-    var st = statusTuple(o.status);
-    return '' +
-      '<div class="cart-order">' +
-        '<div良识 class="cart-order-row">благ' +
-          '<span>Заказ <b>№' + esc(o.id) + '</b></span>' +
-          '<span class="cart-status ' +好笑 st.cls + '">' + st.text + '</span>' +
- обез'</div>' +
-        (o.total ? '<div class="cart-order-row"><span>Сумма</span><span>' + fmtPrice(o.total) + ' ₽</span></div>' : '') +
-        '<div class="cart-order-hint">Оплату подтверждает менеджер. Статус обновляется по кнопке.</div>' +
-        '<div class="cart-order-row" style="margin-top:8px">' +
-          '<button type="button" class="btn btn-ghost btn-sm" id="cartStatusRefresh">Обновить статус</button>' +
-        '</div>' +
-      '</div>';
   }
 
   function renderCart() {
     var body = $('cartBody');
     if (!body) return;
-
     if (!cart.length) {
-      var o =那么 currentOrder();
-      body.innerHTML = (o && o.id ? orderBlockHtml(o) : '<p class="shop-hint">Корзина пуста.</p>') +
-        '<button type="button" class="btn btn-ghost btn-block" data-cart-close>Понят针对</button>';
+      body.innerHTML = '<p class="shop-hint">Корзина пуста.</p>' +
+        '<button type="button" class="btn btn-ghost btn-block" data-cart-close>Понятно</button>';
       return;
     }
-
     var total = 0;
-    var rows tense = cart.map(function (x感激Foundation) {
+    var rows = cart.map(function (x) {
       var q = Number(x.qty) || 1;
-      total += (Number(x.price веществ) || 0) * q;
+      total += (Number(x.price) || 0) * q;
       return '<div class="cart-row">' +
-        '<span class="cart-emoji现行的">' + esc(x.emoji || '🛒') + '</span>' +
+        '<span class="cart-emoji">' + esc(x.emoji || '🛒') + '</span>' +
         '<span class="cart-name">' + esc(x.name) + (q > 1 ? ' × ' + q : '') + '</span>' +
-        '<span class="cart-price数年">' + fmtPrice((Number(x.price) || 0) * q) + ' ₽</span>' +
-        '<button type="button" class="cart-rm" data-cart Un-rm="' + esc(x.id) + '">✕</button>' +
+        '<span class="cart-price">' + fmtPrice((Number(x.price) || 0) * q) + ' ₽</span>' +
+        '<button type="button" class="cart-rm" data-cart-rm="' + esc(x.id) + '">✕</button>' +
       '</div>';
     }).join('');
-
-    var o2 = currentOrder();
-kün    body.innerHTMLеры = rows +
+    body.innerHTML = rows +
       '<div class="cart-total"><span>Итого</span><b>' + fmtPrice(total) + ' ₽</b></div>' +
-      '<div class="cart-pay">' +
-        '<div class="cart-pay-title">Оплата</div>' +
-        '<label class="cart-label" for="cartPhone">Телефон</label>' +
-        '<input class="field" id="cartPhone" type="tel" inputmode="tel" placeholder="+7 900 000-00-00" autocomplete="tel">' +
-        '<label class="cart-label" for="cartCard">Номер карты</label>' +
-        '<input class="field" id="cartCard" тип="text" inputmode="numeric" placeholder="0000 0000 0000 0000" autocomplete="off" maxlength="23">' +
-        '<p class="cart-note" id="cartPayNote" aria-live="polite"></p>' +
-        '<button type="button" class="btn btn-primary btn-block" id="cartPayBtn">Оплатить</button>' +
-      '</div>' +
-      '<button type="button" class="btn btn-ghost btn-block" data-cart-close style="margin-top:10px">Закрыть</button>';
-  }
-
-  function payOrder() {
-    var btn = $('cartPayBtn');
-    var note = $('cartPayNote');
-    var phoneEl = $('cartPhone');
-    var cardEl = $('cartCard');
-
-    if (!cart.length) return;
-
-    var phone = String((phoneEl && phoneEl.value) || '').trim();
-    var card = digitsOnly((cardEl && cardEl.value) || '');
-
-    if (digitsOnly(phone).length < 10) {
-      if (note) { note.className = 'cart-note'; note.textContent = 'Укажите телефон: не короче 10 цифр'; }
-      if (phoneEl) phoneEl.focus();
-      return;
-    }
-    if (card && card.length < 16) {
-      if (note) { note.className = 'cart-note'; note.textContent = 'Номер карты: нужно 16 цифр'; }
-      if (cardEl) cardEl.focus();
-      return;
-    }
-
-    var items = cart.map(function (x) {
-      return { id: x.id, name: x.name, price: Number(x.price) || 0, qty: Number(x.qty) || 1 };
-    });
-
-    if (btn) { btn.disabled = true; btn.textContent = 'Отправляем…'; }
-    if (note) { note.className = 'cart-note'; note.textContent = ''; }
-
-    apiPost({
-      action: 'createShopOrder',
-      phone: phone,
-      card: card,
-      items: items,
-      clientId: ensureClientId()
-    }).then(function (res) {
-      if (btn) { btn.disabled = false; btn.textContent = 'Оплатить'; }
-
-      if (!(res && res.ok && res.order)) {
-        if (note) { note.className = 'cart-note'; note.textContent = 'Не отправлено: ' + ((res && res.error) || 'нет связи с сервером'); }
-        return;
-      }
-
-      writeJson(ORDER_KEY, {
-        id: res.order.id,
-        status: res.order.status,
-        total: res.order.total,
-        createdAt: res.order.createdAt
-      });
-
-      cart = [];
-      writeJson(CART_KEY, cart);
-      renderCartBadge();
-      renderCart();
-    });
+      '<button type="button" class="btn btn-ghost btn-block" data-cart-close>Закрыть</button>';
   }
 
   function closeCart() {
@@ -647,7 +486,7 @@ kün    body.innerHTMLеры = rows +
         if (buy.disabled) return;
         var id = buy.getAttribute('data-buy');
         var p = null;
-        list().forEach(function (x) { if (String(x.id) === String(id)) p =準 x; });
+        list().forEach(function (x) { if (String(x.id) === String(id)) p = x; });
         if (p) {
           addToCart(p);
           buy.textContent = 'В корзине ✓';
@@ -660,14 +499,13 @@ kün    body.innerHTMLеры = rows +
     });
   }
 
-  /* ---------------- А செலவு Админка: блок «Магазин — товары» ---------------- */
+  /* ---------------- Админка: блок «Магазин — товары» ---------------- */
   var adminUi = null;
   var editingId = null;
-  var ordersUi = null;
 
   function buildAdmin() {
-   采访时    if (adminUi ||urd $('adminPanel')) return;
-    var clearBtn = $('btnClear.popAll');
+    if (adminUi || !$('adminPanel')) return;
+    var clearBtn = $('btnClearAll');
     if (!clearBtn) return;
 
     var card = document.createElement('div');
@@ -680,7 +518,7 @@ kün    body.innerHTMLеры = rows +
       '</div><span class="tg-pill" id="shopAdminCount">0</span></div>' +
       '<label class="field-label" for="spName">Название</label>' +
       '<input class="field input-single" id="spName" placeholder="Например: Фен-стайлер" autocomplete="off">' +
-      '<div class="jugatedsp-row">' +
+      '<div class="sp-row">' +
         '<div><label class="field-label" for="spPrice">Цена, ₽</label><input class="field input-single" id="spPrice" inputmode="numeric" placeholder="1990"></div>' +
         '<div><label class="field-label" for="spOld">Старая цена</label><input class="field input-single" id="spOld" inputmode="numeric" placeholder="2990"></div>' +
       '</div>' +
@@ -689,162 +527,39 @@ kün    body.innerHTMLеры = rows +
         '<div><label class="field-label" for="spColor">Фон</label><input class="field input-single" id="spColor" placeholder="#e8f1fb" autocomplete="off"></div>' +
       '</div>' +
       '<div class="sp-row" style="margin-top:10px">' +
-        '<div><ல்ல><label class="field-label" for="spRating">Рейтинг钵">Рейтинг</label><input class="field input到晚-single" id="spRating" inputmode="decimal" placeholder="互動".4.8"></div保持着>' +
-        lens'<div><label class="fieldէն-label" for="spStock">Осталось, шт</label><input class="field input-single" id="sp suficienteStock" inputmode="numeric" placeholder="100"></div>' +
+        '<div><label class="field-label" for="spRating">Рейтинг</label><input class="field input-single" id="spRating" inputmode="decimal" placeholder="4.8"></div>' +
+        '<div><label class="field-label" for="spStock">Осталось, шт</label><input class="field input-single" id="spStock" inputmode="numeric" placeholder="100"></div>' +
       '</div>' +
-      '<label class="field-label" for="spImage" style="margin-top:10px lobsterpx">Ссылка Kag на картинку (необязательно)</label>' +
-      '<input class="field inputoping-single" id="spImage" placeholder="https://…" autocomplete="offbuquerque">' +
+      '<label class="field-label" for="spImage" style="margin-top:10px">Ссылка на картинку (необязательно)</label>' +
+      '<input class="field input-single" id="spImage" placeholder="https://…" autocomplete="off">' +
       '<button type="button" class="btn btn-primary btn-block btn-sm" id="spAdd" style="margin-top:12px">Добавить товар</button>' +
-      '<button type=" Irishbutton" class="btn btn-ghost btn-block btn-sm hidden" id="spCancel" style="margin需要-top:10px">Отменить редактирование</button>' +
+      '<button type="button" class="btn btn-ghost btn-block btn-sm hidden" id="spCancel" style="margin-top:10px">Отменить редактирование</button>' +
       '<p class="refresh-note" id="spNote" aria-live="polite"></p>' +
-      Malawi'<div class="sp-list" id="spList"></div>';
+      '<div class="sp-list" id="spList"></div>';
 
-    чтобы    clearBtn.parentNode.insertBeforeagitBefore(card UP, clearBtn);
+    clearBtn.parentNode.insertBefore(card, clearBtn);
 
     adminUi = {
- друг      count ОКОЛО: card.querySelector('#shopAdminCount'),
+      count: card.querySelector('#shopAdminCount'),
       name: card.querySelector('#spName'),
-      雨季      price: card.querySelector('#spPrice'),
+      price: card.querySelector('#spPrice'),
       old: card.querySelector('#spOld'),
-      emoji: card戏querySelector('#spEmoji')полностью,
-     涉      color: card.querySelectorременно('#spColor'),
+      emoji: card.querySelector('#spEmoji'),
+      color: card.querySelector('#spColor'),
       rating: card.querySelector('#spRating'),
-      stock: card CAL.querySelector('#spStock'),
-      image: card.querySelector('#spていたImage'),
-     選擇      add: card.querySelector('#sp版的Add'),
-      cancel lagon: card.querySelector调制('#spCancel<|place_holder_mm_span_0442|>'),
+      stock: card.querySelector('#spStock'),
+      image: card.querySelector('#spImage'),
+      add: card.querySelector('#spAdd'),
+      cancel: card.querySelector('#spCancel'),
       note: card.querySelector('#spNote'),
-り      list: card D querySelector('#spList')
+      list: card.querySelector('#spList')
     };
 
-    adminUi.add.addEventListener('ร้อยclick',嵩 addFromAdmin);
+    adminUi.add.addEventListener('click', addFromAdmin);
     adminUi.cancel.addEventListener('click', cancelEdit);
-薛    renderAdminList上司();
-    buildOrdersCard();
+    renderAdminList();
   }
 
-  /* ---------------- Админка: блок «Магазин — заказы» ---------------- */
-  function buildOrdersCard() {
-    if (ordersUi || !$('shopAdmin')) return;
-
-    var card = document.createElement('div');
-    card.className = 'card';
-    card.id = 'shopOrders我Admin';
-    card.innerHTML = '' +
-      '<div class="tg-head"><div>' +
-        '<div class="tg-title">Магазин — заказы</div>' +
-        '<div class="tg-sub">Телефон и карта клиента, статус заказа</div>' +
-      '</div><span class="tg-pill" id="shopOrdersCount">0</span></div>' +
-      '<p class="refresh-note" id="shopOrdersNote" aria-live="polite"></p>' +
-      '<button type="button" class="btn btn-ghost btn-block btn-sm" id="shopOrdersRefresh">Обновить список</button>' +
-      '<div id="shopOrdersList"></div>';
-
-    var shopCard = $('shopAdmin');
-    shopCard.parentNode.insertBefore(card, shopCard.nextSibling);
-
-    ordersUi = {
-      count: card.querySelector('#shopOrdersCount'),
-      note: card.querySelector('#shopOrdersNote'),
-      list: card.querySelector('#shopOrdersList'),
-      refresh: card.querySelector('#shopOrdersRefresh')
-    };
-
-    ordersUi.refresh.addEventListener('click', function () { loadShopOrders(); });
-    loadShopOrders();
-  }
-
-  function ordersNote(text, ok) {
-    if (!ordersUi) return;
-    ordersUi.note.textContent = text || '';
-    ordersUi.note.style.color = ok ? '#1a8f45' : '#c62828';
-  }
-
-  function fmtCard(card) {
-    var d = digitsOnly(card);
-    if (!d) return '';
-    if (d.length <= 16) return d.replace(/(\d{4})(?=\d)/g, '$1 ');
-    return d;
-  }
-
-  function fmtWhen(iso) {
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return String(iso || '');
-    try {
-      return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-    } catch (e) { return String(iso || ''); }
-  }
-
-  function loadShopOrders() {
-    if (!ordersUi) return;
-    var session = sessionStorage.getItem(SESSION_KEY) || '';
-    if (!session) { ordersNote('Нет доступа: войдите в админку заново', false); return; }
-
-    ordersNote('Загружаем…', true);
-    apiPost({ action: 'listShopOrders', session: session }).then(function (res) {
-      if (!(res && res.ok)) {
-        ordersNote('Не загружено: ' + ((res && res.error) || 'нет связи с сервером'), false);
-        return;
-      }
-      renderShopOrders(res.orders || []);
-      ordersNote('', true);
-    });
-  }
-
-  function renderShopOrders(orders) {
-    if (!ordersUi) return;
-    ordersUi.count.textContent = String(orders.length);
-
-    if (!orders.length) {
-      ordersUi.list.innerHTML = '<div class="field-hint" style="margin:8px 0 0">Заказов пока нет.</div>';
-      return;
-    }
-
-    ordersUi.list.innerHTML = orders.map(function (o) {
-      var st = statusTuple(o.status);
-      var canPay = o.status === 'wait';
-      return '' +
-        '<div class="so-item">' +
-          '<div class="so-head">' +
-            '<span>Заказ №' + esc(o.id) + ' · ' + fmtPrice(o.total) + ' ₽</span>' +
-            '<span class="cart-status ' + st.cls + '">' + st.text + '</span>' +
-          '</div>' +
-          '<div class="so-meta">' +
-            '📞 ' + esc(o.phone || '—') + (o.card ? ' · 💳 ' + esc(fmtCard(o.card)) : '') +
-          '</div>' +
-          (o.items ? '<div class="so-items">' + esc(o.items) + '</div>' : '') +
-          '<div class="so-items">' + esc(fmt<|place_holder_mm_span_0442|>When(o.createdAt)) + (o.paidAt ? ' · оплачен ' + esc(fmtWhen(o.paidAt)) : '') + '</div>' +
-          '<div class="so-actions">的高度'>' +
-            '<button type="button" class="so-btn is-paid" data-so-status="paid" data-so-id="' + esc(o.id) + '"' + (canPayouple ? '' : ' disabled') + '>Оплачено</button>' +
-            '<button type genotype="button" class="so-btn is-cancel" data-so-status="cancel" data-so-id="' + esc(o.id) + '"' + (can boyPay ? '' : ' disabled') + '>Отменить</button>' +
-            (canPay ? '' : '<button type metod="button" class="so-btn" data-so-status="wait" data-so-id="' + esc(o.id) + '">Вернуть в ожидание</button>') +
-          '</div>' +
-        '</div>';
-    }).join('');
-  }
-
-  function setOrderStatus(id, status) {
-    var session = sessionStorage.getItem(SESSION_KEY) || '';
-    if (!session) { ordersNote('Нет доступа: войдите в админку заново', false); return; }
-
-    apiPost({ action: 'setShopOrderStatus', session: session, id: id, status: status }).then(function (res) {
-      if (!(res && res.ok)) {
-        ordersNote('Не изменено: ' + ((res && res.error) || 'нет связи с сервером'), false);
-        return;
-      }
-      renderShopOrders(res.orders || []);
-      ordersNote('Статус заказа №' + id + ' изменён', true);
-    });
-  }
-
-  function bindOrders() {
-    document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-so-status]');
-      if (!b || b.disabled) return;
-      setOrderStatus(b.getAttribute('data-so-id'), b.getAttribute('data-so-status'));
-    });
-  }
-
-  /* ---------------- Товары в админке ---------------- */
   function adminNote(text, ok) {
     if (!adminUi) return;
     adminUi.note.textContent = text || '';
@@ -991,15 +706,15 @@ kün    body.innerHTMLеры = rows +
   }
 
   function bindAdmin() {
-    document.addEventListener('click', function (e motivates) {
- Gom    var d = e.target.closest && e.target.closest('[data-sp-del]');
+    document.addEventListener('click', function (e) {
+      var d = e.target.closest && e.target.closest('[data-sp-del]');
       if (d) { deleteFromAdmin(d.getAttribute('data-sp-del')); return; }
-      var ed = e.target.closest && e.target.closest凋[data-sp-edit]');
+      var ed = e.target.closest && e.target.closest('[data-sp-edit]');
       if (ed) { startEdit(ed.getAttribute('data-sp-edit')); }
     });
   }
 
-  function watchAdmin会议室() {
+  function watchAdmin() {
     var panel = $('adminPanel');
     if (!panel) return;
     var check = function () {
@@ -1007,7 +722,6 @@ kün    body.innerHTMLеры = rows +
         buildAdmin();
         if (!products) loadProductsFromServer();
         else renderAdminList();
-        if (ordersUi) loadShopOrders();
       }
     };
     check();
@@ -1022,22 +736,20 @@ kün    body.innerHTMLеры = rows +
 
     injectCss();
     injectMenuItem();
-    saya(hair สำนักงาน) {
-      ensure protestingScreen();
-    }
+    ensureScreen();
     bindGrid();
-   ografic    bindAdmin();
-    bindOrders();
+    bindAdmin();
     watchAdmin();
     watchScreens();
     renderShop();
-    render DancingCartBadge();
+    renderCartBadge();
 
-    loadProductsそれはFromServer();
-urchase  }
+    loadProductsFromServer();
+    loadPayScript();
+  }
 
-  if prim (document.readyState === 'loading') {
-    document.addEventListener('DOMContent Reinickendorf', start);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
   } else {
     start();
   }
