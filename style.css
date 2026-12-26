@@ -264,6 +264,53 @@ button { font: inherit; }
 .feature-progress-fill.is-on   { background: #1c9a4d; }
 .feature-progress-fill.is-bad  { background: #d93025; }
 
+/* ---------- 3D-нажатие и пузыри на карточках-статусах ---------- */
+.feature {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  isolation: isolate;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+  will-change: transform;
+}
+.feature > * { position: relative; z-index: 1; }
+
+/* Слой пузырьков: пять кругов разного размера у нижнего края карточки */
+.feature::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-image:
+    radial-gradient(circle at 14% 92%, rgba(30, 136, 229, .42) 0 5px, transparent 6px),
+    radial-gradient(circle at 33% 99%, rgba(30, 136, 229, .34) 0 8px, transparent 9px),
+    radial-gradient(circle at 52% 94%, rgba(30, 136, 229, .40) 0 4px, transparent 5px),
+    radial-gradient(circle at 71% 100%, rgba(30, 136, 229, .30) 0 7px, transparent 8px),
+    radial-gradient(circle at 88% 90%, rgba(30, 136, 229, .36) 0 5px, transparent 6px);
+  background-repeat: no-repeat;
+}
+
+/* Нажатие: карточка «вдавливается» — сдвиг вниз, сжатие и внутренняя тень */
+.feature:active {
+  transform: translateY(3px) scale(.985);
+  box-shadow:
+    inset 0 3px 10px rgba(16, 42, 76, .22),
+    inset 0 1px 2px rgba(16, 42, 76, .12),
+    0 1px 2px rgba(16, 42, 76, .08);
+  border-color: #c3d6ea;
+}
+.feature:active::after { animation: featureBubbles .78s ease-out; }
+
+@keyframes featureBubbles {
+  0%   { opacity: 0; transform: translateY(14px) scale(.72); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-36px) scale(1.08); }
+}
+
 /* ---------- Кнопки ---------- */
 .btn {
   display: inline-flex;
@@ -639,8 +686,6 @@ button { font: inherit; }
   animation: fadeIn .2s ease both;
 }
 
-/* Панель меню — «плавающая карточка»: отступы от краёв экрана и
-   скругление со всех сторон (не во всю высоту, не квадратная). */
 .drawer-panel {
   position: fixed;
   top: 8px;
@@ -671,8 +716,6 @@ button { font: inherit; }
   }
 }
 
-/* Водяной знак под содержимым меню: повторяющиеся бледные надписи
-   «ЕГАИС Cloud», наклонённые наискосок. Встроенный SVG, без внешних файлов. */
 .drawer-panel::before {
   content: "";
   position: absolute;
@@ -770,7 +813,6 @@ button { font: inherit; }
   box-shadow: 0 1px 2px rgba(16, 42, 76, .22), 0 2px 6px rgba(16, 42, 76, .12);
 }
 
-/* Мягкий разделитель между группами меню */
 .drawer-sep {
   height: 1px;
   margin: 6px 16px;
@@ -1422,6 +1464,16 @@ body.theme-dark .btn-danger-ghost { color: #f87171; border-color: #7f2f2f; }
 body.theme-dark .btn-danger-ghost:hover { background: #3b1a1a; }
 body.theme-dark .field:focus { background: #0f172a; box-shadow: 0 0 0 3px rgba(30, 136, 229, .25); }
 
+/* 3D-нажатие карточек в тёмной теме */
+body.theme-dark .feature:active {
+  transform: translateY(3px) scale(.985);
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, .55),
+    inset 0 1px 2px rgba(0, 0, 0, .40),
+    0 1px 2px rgba(0, 0, 0, .30);
+  border-color: #3b6ea8;
+}
+
 /* Окно согласия в тёмной теме */
 body.theme-dark .consent-body { color: var(--text); }
 body.theme-dark .consent-lead { background: #16243a; border-color: #2b4466; color: #d7e3f2; }
@@ -1432,9 +1484,10 @@ body.theme-dark .consent-note { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   .screen.is-active, .modal-backdrop, .modal-card, .bubble, .drawer-panel, .drawer-backdrop { animation: none; }
   .feature-dot.is-on, .feature-dot.is-bad { animation: none; }
+  .feature:active::after { animation: none; }
   .maint-working, .maint-sway, .maint-bubble, .maint-steam { animation: none; }
   .btn, .logo, .back-btn, .field, .chip, .modal-x, .dd-field, .dd-arrow,
-  .feature-dot, .feature-progress-fill, .header-link, .menu-btn,
+  .feature, .feature-dot, .feature-progress-fill, .header-link, .menu-btn,
   .drawer-item, .drawer-toggle, .drawer-subitem, .drawer-chevron, .seg-btn,
   .toggle-track, .toggle-knob, .admin-acc-arrow, .drawer-ico { transition: none; }
   .drawer-item:hover .drawer-ico, .drawer-item:active .drawer-ico { transform: none; }
