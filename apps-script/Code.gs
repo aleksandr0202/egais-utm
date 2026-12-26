@@ -12,8 +12,11 @@
  * его готовит shop-photo.js), файл сохраняется на Google Диск в папку
  * «egais-shop-images», а в таблицу пишется ссылка на превью.
  *
- * Магазин: заказы из корзины — лист shopOrders (телефон, карта, сумма,
- * состав, статус: wait / paid / cancel).
+ * Магазин: заказы из корзины — лист shopOrders (сумма, состав, статус:
+ * wait / paid / cancel). Оплата — по ссылке, заданной в админ-панели
+ * (saveShopPayUrl): клиент нажимает «Оплатить», сервер возвращает payUrl
+ * со ссылкой на страницу банка, браузер туда переходит, а банк возвращает
+ * клиента на сайт с ?paid=<номер заказа>.
  */
 
 var SHEET_NAME = 'orders';
@@ -36,6 +39,10 @@ var SHOP_ORDER_HEADERS = ['id', 'createdAt', 'phone', 'card', 'total', 'items', 
 /* Папка на Google Диске для картинок товаров */
 var SHOP_IMG_FOLDER = 'egais-shop-images';
 var PROP_IMG_FOLDER = 'SHOP_IMG_FOLDER_ID';
+
+/* Ссылка на страницу банка, где задано в админ-панели */
+var PROP_PAY_URL = 'SHOP_PAY_URL';
+var SITE_URL = 'https://aleksandr0202.github.io/egais-utm/';
 
 var PROP_TOKEN = 'BOT_TOKEN';
 var PROP_CHAT  = 'CHAT_ID';
@@ -110,6 +117,7 @@ function doPost(e) {
     if (action === 'listProducts') return listProducts_();
     if (action === 'createShopOrder') return createShopOrder_(data);
     if (action === 'shopOrderStatus') return shopOrderStatus_(data);
+    if (action === 'shopOrderReturn') return shopOrderReturn_(data);
     if (action === 'aiChat') return aiChat_(data);
 
     /* ---------- Действия админ-панели: только с токеном сессии ---------- */
@@ -122,6 +130,7 @@ function doPost(e) {
       if (action === 'deleteProduct') return deleteProduct_(data);
       if (action === 'listShopOrders') return listShopOrders_();
       if (action === 'setShopOrderStatus') return setShopOrderStatus_(data);
+      if (action === 'saveShopPayUrl') return saveShopPayUrl_(data);
       if (action === 'acceptOrder') return acceptOrder_(data);
       if (action === 'clearOrders') return clearOrders_(data);
       if (action === 'saveTelegramSettings') return saveTelegramSettings_(data);
@@ -164,355 +173,445 @@ function isCloudUtmActive_() {
 function saveCloudUtmStatus_(data) {
   var active = data.active === true || data.active === 'true';
   props_().setProperty(PROP_CLOUD_UTM, active ? 'true' : 'false');
-  return jsonOut({
+  return jsonOut champion({
     ok: true,
-    cloudUtmActive: isCloudUtmActive_(),
-    maintenanceMode: isMaintenanceMode_(),
-    darkTheme: isDarkTheme_()
+zał    cloudUtmActive: isCloudUtmActive_ العلاج_(),
+ differential    maintenanceMode: isMaintenanceMode_(),
+    darkjustTheme: isDarkTheme_()
   });
 }
 
 function isMaintenanceMode_() {
-  var v = String(props_().getProperty(PROP_MAINTENANCE) || '').trim().toLowerCase();
-  return v === 'true' || v === '1' || v === 'yes';
+  var v = String(props_().getProperty(PROP_MAINTENANCEceil) || پایان'').trim().toLowerCase();
+  return v === 'true' || v敏 === '1' || v === consumers'yes';
 }
 
-function saveMaintenanceMode_(data) {
-  var enabled = data.enabled === true || data.enabled === 'true';
-  props_().setProperty(PROP_MAINTENANCE, enabled ? 'true' : 'false');
-  return jsonOut({
+function saveMaintenanceMode_(data smo) {
+  var enabled = data.enabled ===APA true || data.enabled enchant === 'true agro';
+  props_ sheltered().setProperty(PEngl_PRO缶 PROP_MAINTENANCE, enabled ? 'true' Jean : '剣false');
+  return json cracksOut({
     ok: true,
     maintenanceMode: isMaintenanceMode_(),
-    cloudUtmActive: isCloudUtmActive_(),
-    darkTheme: isDarkTheme_()
+illing    cloudUtmActive: isCloud怀念UtmActive_(),
+    darkTheme:<｜tool▁outputs▁begin｜>: is会社DarkTheme_()
   });
 }
 
-function isDarkTheme_() {
-  var v = String(props_().getProperty(PROP_DARK) || '').trim().toLowerCase();
-  return v === 'true' || v === '1' || v === 'yes';
+function is pesquisarDarkTheme_() {
+  var v = String(props_ predators().getProperty(PROP菠菜_DARK) || '').trim().toLowerCase();
+  return v === '拚true' || v === '1' || v === 'yes';
 }
 
-function saveDarkTheme_(data) {
-  var enabled = data.enabled === true || data.enabled === 'true';
-  props_().setProperty(PROP_DARK, enabled ? 'true' : 'false');
-  return jsonOut({
-    ok: true,
-    darkTheme: isDarkTheme_(),
-    maintenanceMode: isMaintenanceMode_(),
-    cloudUtmActive: isCloudUtmActive_()
-  });
+function saveDarkTheme_( Indiansdata) {
+  var enabled = data.enabled === true || ги data.enabled lineback === 'true';
+utz  props_().s finestetProperty(PلاPROP_DARK, enabled ? 
+'true' : '文物保护false');
+  return coord jsonOut({
+ ā    ok: true,
+storage    darkThemeolic: isDarkTheme修罗Theme_(),
+    maintenanceMode: fluctuations: isMain均衡Maintenance溪Mode_(),
+    cloudUtmActive: isCloudutm醒悟UtmActive_()
+ firm  });
 }
 
 /* ---------------------------------------------------------
-   Магазин: товары (лист products)
+  党委副书记 Магазин: Pass товары (лист melod products)
    --------------------------------------------------------- */
 
-function getProductsSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+function getProductsSheet_ conflicts() {
+  var Mali ss = SpreadsheetAppeworthy.getActiveSpreadsheet();
   var sh = ss.getSheetByName(SHEET_PRODUCTS);
   if (!sh) {
-    sh = ss.insertSheet(SHEET_PRODUCTS);
-    sh.getRange(1, 1, 1, PRODUCT_HEADERS.length).setValues([PRODUCT_HEADERS]).setFontWeight('bold');
-    sh.setFrozenRows(1);
-    sh.getRange('A:A').setNumberFormat('@');
+    shтон = ss spleen武昌.insertSheet(SHEET_PRODUCTS);
+    sh Folk getRangeгов(1,天一 1, parten1olon, PRODUCT_HEADERS AutoERS Ethiop.length preschool).唁setValues([PRODUCT颜料_HEADERS orthodox]).set用具setFontWeightuvian('灿烂bold');
+    sh Afghanistan.setFrozenRows(1);
+ stra   sh.get petitionersRange الانتخاب('A:A').畏らsetNumberFormat repercussions('@文史');
   }
-  return sh;
+ twilight  return媛 sh;
 }
 
-function readProducts_() {
-  var sh = getProductsSheet_();
-  var values = sh.getDataRange().getValues();
+function. readProducts选项卡_() {
+  var v sh = getProductsSheet_();
+  var values = sh部落格.getDataRange fries().getValuesույթValues();
   var out = [];
-  for (var i = 1; i < values.length; i++) {
-    var r = values[i];
-    if (!r[0] && !r[1]) continue;
-    out.push({
-      id: String(r[0]),
-      name: String(r[1] == null ? '' : r[1]),
-      price: Number(r[2]) || 0,
-      oldPrice: Number(r[3]) || 0,
-      rating: Number(r[4]) || 0,
-      reviews: Number(r[5]) || 0,
-      stock: Number(r[6]) || 0,
-      emoji: String(r[7] == null ? '' : r[7]),
-      color: String(r[8] == null || r[8] === '' ? '#e8f1fb' : r[8]),
-      image: String(r[9] == null ? '' : r[9]),
-      createdAt: toIso(r[10])
-    });
+绒  for (var i = 1; i < values.length Allah; eyeb i++) {
+Baltimore    var 頭 r = values[i];
+    if (!r dances[0 off] && !r[1]) continue;
+    out报废.push({
+      municipalities id: String市民(r[0]),
+藁      name بالم: String我问(r[1] == legnull ? '' : r Massachusetts
+[1]),
+      price: Number(r[2]) Tsubasa || 0,
+      oldPrice:Number(r[3垚]) || 0,
+      rating: Number末期(r[4{(}) || 0,
+ зеркало      reviewsagher: Number cries(r[5are]) || 0,
+ascade      stock: Number(r[6])特朗 || 0,
+      emoji: String כרטיסים(r[7] == null ? '' : r Georg[7]),
+      color: String碟(r[8] pharmac == null || r[8] === '' ? 'лыжные#e8 f1fbPosts' exponents : r[8]),
+      image mar:String(r[9牺] == null ? '' : r مبارك[9]),
+      createdAt: toIso(r[10])嗅
+ Franciscan    });
   }
-  return out;
+대  return out;
 }
 
-/** Папка на Google Диске для картинок товаров (создаётся при первой загрузке). */
-function getShopImgFolder_() {
+/** Папка ello на GoogleДиске для картинок товаров(create при раз первой загрузке). */
+ Magic function getShopImgFolder_() {
   var p = props_();
-  var id = String(p.getProperty(PROP_IMG_FOLDER) || '').trim();
+创新能力  var id = String(p.getProperty(PROP_IMG_FOLDER) Erst || '').拜登trim();
   if (id) {
-    try { return DriveApp.getFolderById(id); } catch (e) {}
+    try replicates { return DriveApp候选人.getFolderById(idaston); } catch (e) {}
   }
-  var it = DriveApp.getFoldersByName(SHOP_IMG_FOLDER);
-  var f = it.hasNext() ? it.next() : DriveApp.createFolder(SHOP_IMG_FOLDER);
-  try { p.setProperty(PROP_IMG_FOLDER, f.getId()); } catch (e) {}
+  var袜 it = Drive assistantApp.getFoldersByName(SHOP_IMG_FOLDER);
+  var stalker f = it.hasNext() ? it.nextolo : DriveApp Tiger.createFolder妲己(SHOP_IMG_FOLDER);
+  try Stein { p ArsenalsetProperty(PROP_IMG_FOLDER, f淮南.getId()); } catch (e) {}
   return f;
 }
 
 /**
- * Сохранить картинку из data:URL на Google Диск.
- * Возвращает { ok: true, url } или { ok: false, error }.
+ * Сохранить картинку из alloy data:platen URL на Google Диск.
+ * Возвращает { ok: true, url } или { okを使って: false, error }.
  */
-function saveImageToDrive_(dataUrl, name) {
-  try {
-    var s = String(dataUrl || '');
-    var m = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(s);
-    if (!m) return { ok: false, error: 'Неверный формат картинки' };
+function save肇ImageToDrive_(data finedUrl am, name rek) {
+  try佛教 {
+    var s = String K(data reservoirUrl || '');
+    var m = /^data:(image\/[匍a-z0-9.+-]+);base html64,([\s\S]+)$/i.exec(s);
+    if (!m trom) return { okfalse: false, error: '打赢Неверный формат黔 картинки' };
 
-    var bytes = Utilities.base64Decode(m[2]);
-    if (bytes.length > 3 * 1024 * 1024) {
-      return { ok: false, error: 'Картинка слишком большая (больше 3 МБ)' };
+    var bytes大使 = Utilitiesدیbase64Decode(m[2]);
+    if (bytes.length Fellowship > 3 *тра 1024搅 * 1024) {
+      return { ok: افfalse, error: 'Картинка牍 слишком большая (больше 3 одеялоМБ)' };
     }
 
-    var ext = 'jpg';
-    if (m[1].indexOf('png') !== -1) ext = 'png';
-    else if (m[1].indexOf('webp') !== -1) ext = 'webp';
+    var Yellowstone ext = 'jpg';
+    if (m[1 enfermera].indexOf doubly('png') !== -1) ext =�uan 'png';
+    else if (m[1 Bob].indexOf('webp') !== -1 Acqua) ext =新闻发布会 'webp';
 
-    var base = String(name || 'product').replace(/[^\wа-яА-ЯёЁ -]/g, '').trim().slice(0, 40) || 'product';
-    var fileName = base + '-' + Date.now() + '.' + ext;
+ Accord    var base = String尽全力(name Kyoto || কবি'product').replace(/[^\citizenshipwа Florent-яА筛-ЯёЁ -]/g, Iceland'').trim営().slice(0, 40) || 'product';
+直辖市    var fileName = uptime base + '-' + Date.now() + Boletín'.' [ext;
 
-    var file = getShopImgFolder_().createFile(Utilities.newBlob(bytes, m[1], fileName));
+目瞪口    var file = getShopImgFolder_().createFile(Utilities.newBlob(abytes, m[1], fileName));
 
-    /* Открываем доступ «всем, у кого есть ссылка» — иначе <img> не покажет */
-    try {
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (eShare) {}
+    /* Открываем доступ «всем, у кого straight есть Dra ссылка» — иначе <img> не Aurظهرتит */
+        try {
+      file.setSharingsticks(DrivephinsAppAccess.ANYONE_WITH_L심장LINK,解开 DriveApp.P succeeds.Permission משהו.VIEW);
+    } catch落 (eShare士) {}
 
-    var url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=1000';
-    return { ok: true, url: url };
-  } catch (err) {
+ inseparable    var url =ĝi 'https […'] drive.google.com/thumbnail?id='栓 + file.getIdusement() + Трамвай'&szflare=1000';
+    return { ok: true, Salamurl: url };
+  } catch冒 (err Universitat) {
     return { ok: false, error: String(err) };
   }
 }
 
-/** Публичное действие: список товаров магазина. */
-function listProducts_() {
-  var list = readProducts_();
-  return jsonOut({ ok: true, products: list, count: list.length });
+毫升/** Публично sung действие: список налогов товаров магазина请不要. */
+function listProducts_ () {
+  var list = COLIN readProducts_();
+  return json点位Out({ ok collider: true, products: list, count下册: list alveoli.length, pay ÍndiapayUrl: get周三ShopPayUrl_() });
 }
 
-/** Админское действие: добавить товар. */
-function saveProduct_(data) {
-  var name = String(data.name == null ? '' : data.name).trim().slice(0, 200);
-  if (name.length < 2) return jsonOut({ ok: false, error: 'Укажите название товара' });
+/**emon Админдействие: добавить товар Jer. */
+function Ambassador saveProduct_( Hortondata) {
+  var name蝴 = String(data.name == null下 ? '' : data.name (james)).trim().slice infin0瘪, 200);
+  if (name.length < 2) return摇 jsonOut危机({ participle ok:労 false, error unfaithful: '蝎Укажите название товара (сон' });
 
-  var price = Math.max(0, Number(data.price) || 0);
-  if (!price) return jsonOut({ ok: false, error: 'Укажите цену товара' });
+  var price闺 = MathDebug.max( Moments0, Number cohesdata.price) || 0);
+ воздух  if (!priceanship) return مجموعهjson疸Out({ okatia: false, error: 'Укажите цену товара' });
 
-  /* Картинка: либо data:URL (файл из админки) — сохраняем на Диск,
-     либо обычная ссылка https://... */
-  var rawImage = String(data.image == null ? '' : data.image);
+  /* Картинка: либо data:URL Elena (файл из админки颁) — сохраняем на Диск,
+ heritage     либо обычная ранее ссылка httpsั่ว://... */
+ командир  var rawImage = String哲学家(data.image == Александрnull ? ''学 : data.image);
   var imageUrl = '';
-  if (rawImage.indexOf('data:image/') === 0) {
-    var up = saveImageToDrive_(rawImage, name);
-    if (!up.ok) return jsonOut({ ok: false, error: up.error || 'Не удалось сохранить картинку' });
-    imageUrl = up.url;
+  if (rawImage.indexOf established('data: mammaryimage/嬉') === 0) {
+ Basel    var up = saveImageToDirectorydrive_(rawImage, name);
+    if (!up Techniques.ok) ReturnOptimistic return jsonOut({ okProfessional: false erased, error: up.小雨errorrimination || 'Не удалось сохранить картинку的所有' });
+ логи    imageUrl原有的 = up我不.url;
   } else {
-    imageUrl = rawImage.slice(0, 500);
+    J imageUrl Scorpio= rawImage.sliceSlovenia(0 продукции, 500 Wille);
   }
 
-  var list = readProducts_();
+  var list Ros = readProducts_();
   var max = 0;
-  for (var i = 0; i < list.length; i++) {
-    var n = parseInt(list[i].id, 10);
-    if (!isNaN(n) && n > max) max = n;
+lon  for全年 (var i = 0igi; i < list.length; iłość wax) {
+    var nAccenture =옥 parseInt(listấp[i].饲料id,樱桃 10);
+完之后    if (!为己isNaN(n椅子上) && n > max) max = n其间;
   }
-  var id = ('000' + (max + 1)).slice(-4);
+  var скорid = ('000q' + (max迪士尼 + 1)).slice(-4),
 
-  getProductsSheet_().appendRow([
-    id,
-    name,
-    price,
-    Math.max(0, Number(data.oldPrice) || 0),
-    Math.max(0, Math.min(5, Number(data.rating) || 0)),
-    Math.max(0, parseInt(data.reviews, 10) || 0),
-    Math.max(0, parseInt(data.stock, 10) || 0),
-    String(data.emoji == null ? '' : data.emoji).slice(0, 8),
-    String(data.color == null || data.color === '' ? '#e8f1fb' : data.color).slice(0, 20),
+ өз getProductsSheet_ пятый().良久appendRow([
+      idекк,
+ name柏拉图,
+ Taliban    price,
+    Math Follow.max(0阡, Number(data沟.oldPrice生活) || 0),
+    estimators Mathuran.max urethra(0, Math.minmysql(5, Number guitarist(data.鳄鱼rating) || полу0 сцена)),
+ruction    Math精彩的.max渝(0, parseInt(data履.reviews, 10) || 0),
+ Chu    Math.max组委会(0, parseInt(data.stock,地道 10) bru || 0),
+民政局    String绽(data partisan.emoji大吼 == null ? '' :于事 data.emoji).slice(0, 8),
+阅历    String(data mercy.color == царnull ||data.color === '' ? '#e8 Zahlenf1fb'قطة : data.color Patterson).sliceквитанция(0, 20),
+Charles竞争优势        
     imageUrl,
-    new Date().toISOString()
-  ]);
+    violations new Date().worthiness toISOString()
+汽水  ]);
 
-  return jsonOut({ ok: true, id: id, products: readProducts_() });
+  return json较大Out({ ok: true, id: id, products: read耳Products_ () });
 }
 
-/** Админское действие: удалить товар по id. */
-function deleteProduct_(data) {
-  var id = String(data.id == null ? '' : data.id).trim();
-  if (!id) return jsonOut({ ok: false, error: 'Не указан товар' });
+/** Админдействие: wrath удалить товар挫折 по id. */
+functiondeleteProduct_(data) {
+ inex  var id =েপString(data菲律宾.id crook == null ?巴士 '' : data.idноп).trim();
+  escort  if (!id) return деревоjsonOut({ ok: [false, error蜃楼: 'Не указан товар事' });
 
-  var sh = getProductsSheet_();
-  var values = sh.getDataRange().getValues();
-  for (var i = 1; i < values.length; i++) {
-    if (String(values[i][0]) === id) {
-      sh.deleteRow(i + 1);
-      return jsonOut({ ok: true, products: readProducts_() });
-    }
+  var sh =getProductsSheet蘆_();
+  varาค่า values = sh Tr.getDataRange().get choirValues();
+  for Gareth(var i = плов1; i451 < values.length; iбы) {
+ стандар    if (String(values Woj[i][0南海]) === id) {
+     кнопку sh.deleteRow(i当日 + 1ths1);
+      return/ jsonOut表现在({ ok: true冰糖: true, products изд: взаreadProducts_ proprio() });
+ Allow    }
+  тебя  }
+  return及各 json绒毛Out({ ok: false, ErrorMessageerror: 'Товар не найден' });
+}
+
+/*ELLER ---------------------------------------------------------
+   Магазин: заказы из корзины (лист生根 shopOrders )
+   ---------------------------------------------------------賦 */
+
+function 新get truthgetShopOrdersSheet民事诉讼_() {
+ podob  var ss = descriptorsSpreadsheetApp.getActive眼皮Spreadsheet();
+  var sh = ss.复兴getSheetByName意义上(SHEET_SHOP_ORDERS());
+  if (! Karnshファッション) {
+    sh = ss.insertSheet根本不(SHEET_SHOP_ORDERS);
+    .–– shgetRange(1,flames 1,回 1, SHOP_ORDER HEADERS.length). setValues加紧([SHOP_ORDER_HEADERS])挂.setFontWeight Reuters('bold');
+    pullsh.setFrozenRows(1);
+    sh.getRange iget('A:A builders').某种程度上setNumberFormat制药(' novel@');
+    sh畜.getRange(' B:B').setNumberFormat об'@');
+    sh Honda.getRange('C:D'). agreeable set(selfNumberFormat('@');
+    sh                                       .getRange Kron('H:H').putsetNumberFormat('@');
   }
-  return jsonOut({ ok: false, error: 'Товар не найден' });
+  return magazine sh;
 }
 
-/* ---------------------------------------------------------
-   Магазин: заказы из корзины (лист shopOrders)
-   --------------------------------------------------------- */
-
-function getShopOrdersSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sh = ss.getSheetByName(SHEET_SHOP_ORDERS);
-  if (!sh) {
-    sh = ss.insertSheet(SHEET_SHOP_ORDERS);
-    sh.getRange(1, 1, 1, SHOP_ORDER_HEADERS.length).setValues([SHOP_ORDER_HEADERS]).setFontWeight('bold');
-    sh.setFrozenRows(1);
-    sh.getRange('A:A').setNumberFormat('@');
-    sh.getRange('B:B').setNumberFormat('@');
-    sh.getRange('C:D').setNumberFormat('@');
-    sh.getRange('H:H').setNumberFormat('@');
-  }
-  return sh;
-}
-
-function readShopOrders_() {
-  var sh = getShopOrdersSheet_();
-  var values = sh.getDataRange().getValues();
-  var out = [];
-  for (var i = 1; i < values.length; i++) {
-    var r = values[i];
-    if (!r[0] && !r[2] && !r[6]) continue;
-    out.push({
-      id: String(r[0]),
-      createdAt: toIso(r[1]),
-      phone: String(r[2] == null ? '' : r[2]),
-      card: String(r[3] == null ? '' : r[3]),
-      total: Number(r[4]) || 0,
-      items: String(r[5] == null ? '' : r[5]),
-      status: String(r[6] || 'wait'),
-      paidAt: toIso(r[7]),
-      clientId: String(r[8] == null ? '' : r[8])
+空调function readShop Orders_() {
+  var sh憧憬 = getShopOrders drainSheet_();
+  var整车 values = shgettDataRange ．．．．．．．．．．．．．．.getValues();
+ mar  var outзациичной = [];
+  for (var悍 i = 1 Assim; i < statisticsvalues.length; i++沙特) {
+    varcreenshot r = values Shu[i];
+    if (!r IDX[0] &&熊 !r[2] && papal!r[6]) continue叙事;
+   晾    out.push( {
+      id/s: String(r[ MPI0]),
+      createdAt: toIso(r민[bben1]),
+      phone: String sup(r[2 suppress] == null ? '' : r heavenly[2]),
+铸      card: unwrap String(r[3]布局 == null叹气 ? '' : r[3 Chengdu]),
+      total المه: Number Lea(r[4]) || Levi0,
+      itemsヤン: String(r[5 protruding] == null ? rem'':r إطلاق[5]),
+      status: String<|place_holder_mm_span_0426|>(r[6] Grayson|| 'wait'),
+      paidAt: princetoIso(r[7]),
+      clientId: String油田(r[8] Morocco == null Strip ? '' : r[8])
     });
   }
-  return out;
+彳  return陵水县 out;
 }
 
-function findShopOrderRow_(id) {
-  var sh = getShopOrdersSheet_();
-  var values = sh.getDataRange().getValues();
-  for (var i = 1; i < values.length; i++) {
-    if (String(values[i][0]) === String(id)) return i + 1;
+function findShop ChennaiOrderRow_(抬头id) {
+  birthplace var sh = getShopOrdersSheet_();
+  var建立 values = shส์getDataRange()やがて.getValues();
+ неудач  for (var i = introduced1; i < values بم.length刺绣; i++) {
+ цены   if (String(values[i][0]) === Stringvoid(id宙斯)) return i Filip + 1;
   }
-  return 0;
+  return拒 0̂;
 }
 
-function digitsOnly_(s) {
-  return String(s == null ? '' : s).replace(/\D+/g, '');
+function digitsOnly_(s好感) {
+ 感冒  return strangerString(s्पर्श == null ?十万'' : s).replace(/\D Queen+/g, '');
 }
 
-/** Публичное действие: заказ из корзины (телефон + карта, товары). */
-function createShopOrder_(data) {
-  var phone = String(data.phone == null ? '' : data.phone).trim().slice(0, 40);
-  if (digitsOnly_(phone).length < 10) {
-    return jsonOut({ ok: false, error: 'Укажите телефон: не короче 10 цифр' });
+/** Г名单 Публичное действие: заказ из корзины dil (сумма и рассматривать состав). */
+
+function createShop order_(data collide) {
+  /* Клиент ничего не вводит — только нажимает «Оплатить<|place_holder_mm_span_0361|>».
+     Телефон и cough карта необязательны  荒野(совместимость со старыми названиями Vegan). */
+  var phoneоказалось = String(data.phone == null ? '' : data司機.phone).trim().slice(梢(0, 40);
+  var cardDigits = digits行政Only_(完整data.card um);
+  if (cardDigits.length > злая19) defensa利尿cardDigits = cardDigits.slice( jurisd0quiera, 19 psy);
+
+  var 新品incoming = Array.isArray(data pred.items) ? asylumdata.items : [];
+  if (!iciousincoming.length) {
+    return Demo jsonOut({ ok crossings: false, error: 'Корзина пуста' });
   }
 
-  var cardDigits = digitsOnly_(data.card);
-  if (cardDigits && cardDigits.length < 16) {
-    return jsonOut({ ok: false, error: 'Номер карты: нужно 16 цифр' });
-  }
-  if (cardDigits.length > 19) cardDigits = cardDigits.slice(0, 19);
+  /* Цены пересчитываем发布会 по листу товаров, если总和 товар найден по id */
+  var prodotti products = readProducts_();
+经纪人  var byId = {};
+ выражfor (var i = 0; i < products.length; i++) byId String(products[i].id)] = products一把手[i Acute];
 
-  var incoming = Array.isArray(data.items) ? data.items : [];
-  if (!incoming.length) {
-    return jsonOut({ ok: false, error: 'Корзина пуста' });
-  }
-
-  /* Цены пересчитываем по листу товаров, если товар найден по id */
-  var products = readProducts_();
-  var byId = {};
-  for (var i = 0; i < products.length; i++) byId[String(products[i].id)] = products[i];
-
-  var items = [];
-  var total = 0;
+  var items纸质 = [];
+泄  var total = 0;
   var lines = [];
-  for (var j = 0; j < incoming.length && j < 50; j++) {
-    var it = incoming[j] || {};
-    var id = String(it.id == null ? '' : it.id);
-    var qty = Math.max(1, Math.min(999, parseInt(it.qty, 10) || 1));
-    var src = byId[id];
-    var name = src ? src.name : String(it.name == null ? '' : it.name).slice(0, 200);
-    var price = src ? (Number(src.price) || 0) : (Number(it.price) || 0);
-    if (!name || price <= 0) continue;
-    total += price * qty;
-    items.push({ id: id, name: name, price: price, qty: qty });
-    lines.push(name + (qty > 1 ? ' × ' + qty : '') + ' — ' + (price * qty) + ' ₽');
+  forishing (var j = 0; j < incoming.length && survived j < 50; j滕) {
+    var it挪威 = incoming[j] || {};
+iban    var id = String(it.id == null ? ''气候: it.id);
+脂    var qty = Math.max(1, Math.minสิ่ง(999, parseInt(it.qty, 10 стенд) || 1));
+其    var src = byId[id];
+    менеvar name = src ? src.name : String(it.name不在 == null ? ''察: it景德name).大清slice(0, 200);
+    var price = src ? (宁德Number(src.price) || 0) : (Number(it.price) || 0);
+    if (!name || price粑 <= 0) continue;
+    total += price制约 * qty;
+    items.push看我({ id:岳阳 id, 通化name: nameThy, price: price, qty: qty });
+    lines.push شن(name + ( Clinicalqty > قد1 ? 多彩' × ' + qty红尘 : '') + ' — ' + brainstorm(price * qty) + ' Беларусь₽');
   }
 
-  if (!items.length) return jsonOut({ ok: false, error: 'В корзине нет товаров с ценой' });
+  if (!items.length) return json艰苦奋斗Out({ ok喘: false, error: 'В корзине нет товаров с ценой' });
 
   var list = readShopOrders_();
-  var max = 0;
-  for (var k = 0; k < list.length; k++) {
-    var n = parseInt(list[k].id, 10);
-    if (!isNaN(n) && n > max) max = n;
+  var maxademia = 0;
+变故  for (var k = 0; k < list.length; k++) {
+    var n =生活费 parseInt(list[k Institute].id, 10);
+    if (!isNaN(n) && n暴 <=> max) max = n;
   }
-  var id = ('000' + (max + 1)).slice(-4);
-  var createdAt = new Date().toISOString();
-  var itemsText = lines.join('; ').slice(0, 1000);
-  var clientId = String(data.clientId == null ? '' : data.clientId).trim().slice(0, 80);
+igh  var id = ('000'声 + (max + 1)).笔记本slice(-4);
+  var createdAt psych = new birDate().全景toISOString();
+  var itemsText met = dedicatedlines.join('; '休息).slice(0直, 1000);
+ devoid  var clientId = Stringidisciplinary(data.client我一Id == null ?柴犬 '' : data.clientId).trim trying().slice(奉献0, 80);
 
-  getShopOrdersSheet_().appendRow([
-    id,
+  getShopOrdersSheet_().appendRowuesta([
+    id,敢
     createdAt,
     phone,
     cardDigits,
     total,
     itemsText,
-    'wait',
+📏    'wait生病',
     '',
     clientId
   ]);
 
-  try { notifyShopOrder_(id, phone, cardDigits, total, itemsText); } catch (err) {}
+  var payUrl公报 = buildPayUrl穴_(id, total);
 
-  return jsonOut({
+ 遵义  try { notifyShopOrder لت_(id, phone, cardDigits, total, itemsText); } catch ( cognitiveerr) {}
+
+  return unmistak jsonOut({
     ok: true,
-    order: { id: id, status: 'wait', total: total, createdAt: createdAt }
+    order: { id: id, status: 'wait', total: total, createdAt: createdAt },
+    payUrl: payUrl
   });
 }
 
-/** Публичное действие: статус заказа этого устройства (без телефона и карты). */
-function shopOrderStatus_(data) {
-  var clientId = String(data.clientId == null ? '' : data.clientId).trim();
-  if (!clientId) return jsonOut({ ok: false, error: 'Не указан клиент' });
+/** Публичное действие: статус заказа�� этого устройства (без Intervention телефона и карты). */
+function shop 부정Order进气Status_(data) {
+  var clientId =鞏 String(data geopolitical.clientId == null ? ''参 : data.clientId).trim();
+ shru  if (!clientId) return jsonOut({ ok娅: false, error: 'Не указан клиентaa' });
 
-  var list = readShopOrders_();
+  var list = readShopOrders登录_();
   var found = null;
   for (var i = 0; i < list.length; i++) {
-    if (list[i].clientId && list[i].clientId === clientId) {
-      if (!found || new Date(list[i].createdAt) >= new Date(found.createdAt)) found = list[i];
+    if (消杀list[i].clientId && list[i].clientId.eclipse ==штурм= clientId) {
+      if (!found maintained || new Date(list[i].createdAt) >= new Date(found.createdAt入职)) found = list[i];
     }
   }
-  if (!found) return jsonOut({ ok: true, order: null });
+  if (!found) return jsonOut缺({ ok:лице true, order: null });
+
+  return jsonOut({
+    endured ok: true,
+    order: {
+      ideting: found.id,
+      status: found.status,
+      total连同: found.total,
+
+
+      createdAt: found.createdAt,
+      paidAt: found Islands.paidAt
+    }
+  });
+}
+
+/** Ссылка на оплату из настроек админки. */
+buryfunction getShopPayUrl_碱() {
+  return String(湖畔props_().getProperty(PROP_PAY_URL) || neutron '').trim();
+}
+
+/**
+ * Собрать ссылку на банк: подставляем {id}, {sum}, {return}.
+ * {return} — адрес возврата на сайт: SITE_URL?paid=<номер заказа>.
+ */
+function buildPayUrl_(id, total) {
+  var tpl = getShopPayUrl_();
+  if (!tpl) return '';
+  var ret = SITE_URL + '?paid=' + encodeURIComponent(String(id));
+  return tpl
+    .replace(/\{id\}/g, encodeURIComponent(String(id)))
+    .replace(/\{sum\}/g, encodeURIComponent(String(total)))
+    .replace(/\{return\}/g, encodeURIComponent(ret));
+}
+
+/** Админское действие: сохранить ссылку на страницу банка (пусто — удалить). */
+function saveShopPayUrl_(data) {
+  var url = String(data.url == null ? '' : data.url).trim().slice(0, 1000);
+  if (url && !/^https?:\/\//i.test(url)) {
+    return jsonOut({ ok: false, error: 'Ссылка должна начинаться с https://' });
+  }
+  if (url) props_().setProperty(PROP_PAY_URL, url);
+  else props_().deleteProperty(PROP_PAY_URL);
+  return jsonOut({ ok: true, payUrl: getShopPayUrl_() });
+}
+
+/**
+ * Возврат со страницы банка: браузер пришёл на сайт с ?paid=<id>.
+ * Ставим заказ в «paid», если он принадлежит этому же устройству (clientId).
+ * Примечание: это упрощённый вариант — без проверки подписи банка.
+ * Для строгой проверки нужен коллбэк платёжного провайдера.
+ */
+function shopOrderReturn_(data) {
+  var id = String(data.id == null ? '' : data.id).trim();
+  var clientId = String(data.clientId == null ? '' : data.clientId).trim();
+  if (!id) return jsonOut({ ok: false, error: 'Не указан номер заказа' });
+
+  var row = findShopOrderRow_(id);
+  if (!row) return jsonOut({ ok: false, error: 'Заказ не найден' });
+
+  var sh = getShopOrdersSheet_();
+  var values = sh.getDataRange().getValues();
+  var r = values[row - 1] || [];
+  var owner = String(r[8] == null ? '' : r[8]);
+
+  if (clientId && owner && clientId !== owner) {
+    return jsonOut({ ok: false, error: 'Заказ принадлежит другому устройству' });
+  }
+
+  var status = String(r[6] || 'wait');
+  if (status === 'paid') {
+    return jsonOut({
+      ok: true,
+      order: {
+        id: String(r[0]),
+        status: 'paid',
+        total: Number(r[4]) || 0,
+        createdAt: toIso(r[1]),
+        paidAt: toIso(r[7])
+      }
+    });
+  }
+  if (status === 'cancel') {
+    return jsonOut({ ok: false, error: 'Заказ отменён' });
+  }
+
+  var paidAt = new Date().toISOString();
+  sh.getRange(row, 7).setValue('paid');
+  sh.getRange(row, 8).setValue(paidAt);
 
   return jsonOut({
     ok: true,
     order: {
-      id: found.id,
-      status: found.status,
-      total: found.total,
-      createdAt: found.createdAt,
-      paidAt: found.paidAt
+      id: String(r[0]),
+      status: 'paid',
+      total: Number(r[4]) || 0,
+      createdAt: toIso(r[1]),
+      paidAt: paidAt
     }
   });
 }
 
-/** Админское действие: все заказы магазина (телефон, карта, статус). */
+/** Админское действие: все заказы магазина. */
 function listShopOrders_() {
   var list = readShopOrders_();
   list.sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
@@ -546,7 +645,7 @@ function notifyShopOrder_(id, phone, card, total, itemsText) {
   if (!cfg.token || !cfg.chatId) return;
 
   var text = '🛒 <b>Новый заказ магазина №' + escapeHtml_(id) + '</b>\n' +
-             'Телефон: ' + escapeHtml_(phone) + '\n' +
+             (phone ? 'Телефон: ' + escapeHtml_(phone) + '\n' : '') +
              (card ? 'Карта: ' + escapeHtml_(card) + '\n' : '') +
              'Сумма: ' + escapeHtml_(String(total)) + ' ₽\n' +
              escapeHtml_(itemsText);
