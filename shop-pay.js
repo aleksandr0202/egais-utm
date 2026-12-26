@@ -1,14 +1,14 @@
-/* ЕГАИС Cloud — оплата в корзине (телефон и карта) и «Магазин — заказы» в админке.
+/* ЕГАИС Cloud — оплата из корзины: одна кнопка «Оплатить».
 
-   Клиент в корзине вводит телефон и номер карты и нажимает «Оплатить»:
-   заказ уходит в Apps Script (createShopOrder, лист shopOrders).
-   Дальше клиент видит статус заказа и кнопку «Обновить статус».
+   Клиент нажимает «Оплатить» → создаётся заказ (createShopOrder) → сервер
+   отдаёт ссылку на страницу банка (payUrl) → браузер сразу переходит туда.
+   После оплаты банк возвращает на сайт с ?paid=<номер заказа>: показываем
+   «Оплата получена» и чистим корзину.
 
-   В админке появляется карточка «Магазин — заказы»: телефон, карта, сумма,
-   состав заказа, статус и кнопки смены статуса.
+   В админке — блок «Магазин — оплата» (ссылка на страницу банка) и
+   «Магазин — заказы» (список, статусы, кнопки).
 
-   Подключается из shop.js (loadPayScript). Адрес Web App вычитывается
-   из shop.js при первом запросе (или берётся из window.__shopApiUrl). */
+   Подключается из shop.js (loadPayScript). */
 (function () {
   'use strict';
 
@@ -17,11 +17,12 @@
   var CLIENT_KEY = 'egais_shop_client';
   var SESSION_KEY = 'egais_admin_session';
 
-  var state = { phone: '', card: '' };
   var busy = false;
+  var payUi = null;
   var ordersUi = null;
   var lastHtml = '';
   var apiUrlPromise = null;
+  var payUrlCache = '';
 
   function $(id) { return document.getElementById(id); }
 
@@ -119,17 +120,11 @@
     st.id = 'shopPayCss';
     st.textContent = '' +
       '.cart-pay{margin-top:14px;padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.04)}' +
-      '.cart-pay-title{font-weight:700;margin-bottom:8px}' +
-      '.cart-label{display:block;font-size:12px;opacity:.7;margin:8px 0 4px}' +
-      '.cart-pay .field{width:100%;box-sizing:border-box}' +
       '.cart-note{font-size:12.5px;margin:8px 0 0;min-height:16px;color:#ffb4a2}' +
-      '.cart-order{margin-top:14px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05)}' +
-      '.cart-order-row{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13.5px;padding:4px 0}' +
       '.cart-status{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}' +
       '.cart-status.is-wait{background:#fff4e0;color:#8a5a00}' +
       '.cart-status.is-paid{background:#e3f6ea;color:#1a7a42}' +
       '.cart-status.is-cancel{background:#fdeaea;color:#a12d2d}' +
-      '.cart-order-hint{font-size:12px;opacity:.68;margin-top:6px}' +
       '.so-item{padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;margin-top:8px;font-size:13px;line-height:1.45}' +
       '.so-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700}' +
       '.so-meta{margin-top:4px;opacity:.85;word-break:break-word}' +
@@ -142,23 +137,7 @@
     document.head.appendChild(st);
   }
 
-  /* ---------------- Оплата в корзине ---------------- */
-  function orderBlock(o) {
-    var st = statusInfo(o.status);
-    return '' +
-      '<div class="cart-order">' +
-        '<div class="cart-order-row">' +
-          '<span>Заказ <b>№' + esc(o.id) + '</b></span>' +
-          '<span class="cart-status ' + st.cls + '">' + st.text + '</span>' +
-        '</div>' +
-        (o.total ? '<div class="cart-order-row"><span>Сумма</span><span>' + fmtPrice(o.total) + ' ₽</span></div>' : '') +
-        '<div class="cart-order-hint">Статус подтверждает менеджер. Нажмите «Обновить статус», чтобы проверить.</div>' +
-        '<div class="cart-order-row" style="margin-top:8px">' +
-          '<button type="button" class="btn btn-ghost btn-sm" id="cartStatusRefresh">Обновить статус</button>' +
-        '</div>' +
-      '</div>';
-  }
-
+  /* ---------------- Оплата в корзине: ОДНА кнопка ---------------- */
   function renderPay() {
     var body = $('cartBody');
     if (!body) return;
@@ -172,23 +151,15 @@
 
     var cart = readJson(CART_KEY, []);
     if (!Array.isArray(cart)) cart = [];
-    var order = readJson(ORDER_KEY, null);
 
     var html = '';
     if (cart.length) {
       html += '' +
         '<div class="cart-pay">' +
-          '<div class="cart-pay-title">Оплата</div>' +
-          '<label class="cart-label" for="cartPhone">Телефон</label>' +
-          '<input class="field" id="cartPhone" type="tel" inputmode="tel" placeholder="+7 900 000-00-00" autocomplete="tel" value="' + esc(state.phone) + '">' +
-          '<label class="cart-label" for="cartCard">Номер карты</label>' +
-          '<input class="field" id="cartCard" type="text" inputmode="numeric" placeholder="0000 0000 0000 0000" autocomplete="off" maxlength="23" value="' + esc(state.card) + '">' +
           '<p class="cart-note" id="cartPayNote" aria-live="polite"></p>' +
           '<button type="button" class="btn btn-primary btn-block" id="cartPayBtn">Оплатить</button>' +
         '</div>';
     }
-
-    if (order && order.id) html += orderBlock(order);
 
     if (html !== lastHtml) {
       lastHtml = html;
@@ -196,29 +167,16 @@
     }
   }
 
+  function setNote(text) {
+    var note = $('cartPayNote');
+    if (note) note.textContent = text || '';
+  }
+
   function pay() {
     if (busy) return;
 
-    var note = $('cartPayNote');
-    var phoneEl = $('cartPhone');
-    var cardEl = $('cartCard');
-
     var cart = readJson(CART_KEY, []);
     if (!Array.isArray(cart) || !cart.length) return;
-
-    var phone = String((phoneEl && phoneEl.value) || '').trim();
-    var card = digitsOnly((cardEl && cardEl.value) || '');
-
-    if (digitsOnly(phone).length < 10) {
-      if (note) { note.className = 'cart-note'; note.textContent = 'Укажите телефон: не короче 10 цифр'; }
-      if (phoneEl) phoneEl.focus();
-      return;
-    }
-    if (card && card.length < 16) {
-      if (note) { note.className = 'cart-note'; note.textContent = 'Номер карты: нужно 16 цифр'; }
-      if (cardEl) cardEl.focus();
-      return;
-    }
 
     var items = cart.map(function (x) {
       return { id: x.id, name: x.name, price: Number(x.price) || 0, qty: Number(x.qty) || 1 };
@@ -226,13 +184,11 @@
 
     busy = true;
     var btn = $('cartPayBtn');
-    if (btn) { btn.disabled = true; btn.textContent = 'Отправляем…'; }
-    if (note) { note.className = 'cart-note'; note.textContent = ''; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Готовим оплату…'; }
+    setNote('');
 
     apiPost({
       action: 'createShopOrder',
-      phone: phone,
-      card: card,
       items: items,
       clientId: clientId()
     }).then(function (res) {
@@ -240,66 +196,142 @@
       if (btn) { btn.disabled = false; btn.textContent = 'Оплатить'; }
 
       if (!(res && res.ok && res.order)) {
-        if (note) {
-          note.className = 'cart-note';
-          note.textContent = 'Не отправлено: ' + ((res && res.error) || 'нет связи с сервером');
-        }
+        setNote('Не удалось: ' + ((res && res.error) || 'нет связи с сервером'));
         return;
       }
 
-      writeJson(ORDER_KEY, {
-        id: res.order.id,
-        status: res.order.status,
-        total: res.order.total,
-        createdAt: res.order.createdAt
-      });
+      if (res.payUrl) {
+        writeJson(ORDER_KEY, {
+          id: res.order.id,
+          status: res.order.status,
+          total: res.order.total,
+          createdAt: res.order.createdAt
+        });
+        window.location.href = res.payUrl;
+        return;
+      }
 
-      state.phone = '';
-      state.card = '';
-
-      /* сообщаем shop.js, что корзина опустела */
-      try { document.dispatchEvent(new CustomEvent('egais-cart-reset')); } catch (e) {}
-
-      lastHtml = '';
-      setTimeout(renderPay, 30);
+      /* Ссылка на банк не задана в админке */
+      setNote('Заказ №' + res.order.id + ' создан, но ссылка на оплату не настроена в админ-панели.');
     });
   }
 
-  function refreshStatus() {
-    var o = readJson(ORDER_KEY, null);
-    if (!o || !o.id) return;
+  /* ---------------- Возврат со страницы банка (?paid=0001) ---------------- */
+  function handleReturn() {
+    var params;
+    try { params = new URLSearchParams(window.location.search); } catch (e) { return; }
+    var paid = params.get('paid') || params.get('order');
+    if (!paid) return;
 
-    apiPost({ action: 'shopOrderStatus', clientId: clientId() }).then(function (res) {
+    apiPost({ action: 'shopOrderReturn', id: paid, clientId: clientId() }).then(function (res) {
+      try {
+        if (window.history && window.history.replaceState) {
+          var u = new URL(window.location.href);
+          u.searchParams.delete('paid');
+          u.searchParams.delete('order');
+          u.searchParams.delete('sum');
+          u.searchParams.delete('return');
+          window.history.replaceState({}, '', u.toString());
+        }
+      } catch (e) {}
+
       if (res && res.ok && res.order) {
-        o.id = res.order.id;
-        o.status = res.order.status;
-        o.total = res.order.total;
-        o.createdAt = res.order.createdAt;
-        o.paidAt = res.order.paidAt;
-        writeJson(ORDER_KEY, o);
+        writeJson(ORDER_KEY, res.order);
+        try { document.dispatchEvent(new CustomEvent('egais-cart-reset')); } catch (e) {}
+        setTimeout(function () { showToast('Оплата получена. Спасибо! Заказ №' + res.order.id); }, 300);
       }
-      lastHtml = '';
-      renderPay();
+    });
+  }
+
+  function showToast(text) {
+    var d = document.createElement('div');
+    d.id = 'shopPayToast';
+    d.textContent = text;
+    d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;' +
+      'background:#1a8f45;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;' +
+      'box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:90vw;text-align:center';
+    document.body.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 6000);
+  }
+
+  /* ---------------- Админка: «Магазин — оплата» ---------------- */
+  function adminNote(el, text, ok) {
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = ok ? '#1a8f45' : '#c62828';
+  }
+
+  function buildPayCard() {
+    if (payUi) return;
+    var shopCard = $('shopAdmin');
+    if (!shopCard) return;
+
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'shopPayAdmin';
+    card.innerHTML = '' +
+      '<div class="tg-head"><div>' +
+        '<div class="tg-title">Магазин — оплата</div>' +
+        '<div class="tg-sub">Ссылка на страницу банка (кнопка «Оплатить» у клиента)</div>' +
+      '</div></div>' +
+      '<label class="field-label" for="shopPayUrlInput">Ссылка на оплату</label>' +
+      '<input class="field input-single" id="shopPayUrlInput" placeholder="https://…" autocomplete="off">' +
+      '<p class="field-hint" style="margin:6px 0 0">Можно вставить ссылку с подстановкой: {id} — номер заказа, {sum} — сумма, {return} — адрес возврата.</p>' +
+      '<button type="button" class="btn btn-primary btn-block btn-sm" id="shopPayUrlSave" style="margin-top:10px">Сохранить ссылку</button>' +
+      '<p class="refresh-note" id="shopPayUrlNote" aria-live="polite"></p>';
+
+    shopCard.parentNode.insertBefore(card, shopCard.nextSibling);
+
+    payUi = {
+      input: card.querySelector('#shopPayUrlInput'),
+      save: card.querySelector('#shopPayUrlSave'),
+      note: card.querySelector('#shopPayUrlNote')
+    };
+
+    payUi.save.addEventListener('click', savePayUrl);
+
+    /* Подтянуть текущую ссылку: она приходит в listProducts (payUrl) */
+    apiPost({ action: 'listProducts' }).then(function (res) {
+      if (res && res.ok && res.payUrl) {
+        payUrlCache = res.payUrl;
+        if (payUi && !payUi.input.value) payUi.input.value = res.payUrl;
+      }
+    });
+  }
+
+  function savePayUrl() {
+    if (!payUi) return;
+    var session = sessionStorage.getItem(SESSION_KEY) || '';
+    if (!session) { adminNote(payUi.note, 'Нет доступа: войдите в админку заново', false); return; }
+
+    var url = String(payUi.input.value || '').trim();
+    if (url && !/^https?:\/\//i.test(url)) {
+      adminNote(payUi.note, 'Ссылка должна начинаться с https://', false);
+      return;
+    }
+
+    payUi.save.disabled = true;
+    payUi.save.textContent = 'Сохраняем…';
+
+    apiPost({ action: 'saveShopPayUrl', session: session, url: url }).then(function (res) {
+      payUi.save.disabled = false;
+      payUi.save.textContent = 'Сохранить ссылку';
+      if (res && res.ok) {
+        payUrlCache = url;
+        adminNote(payUi.note, url ? 'Ссылка сохранена' : 'Ссылка удалена', true);
+      } else {
+        adminNote(payUi.note, 'Не сохранено: ' + ((res && res.error) || 'нет связи с сервером'), false);
+      }
     });
   }
 
   /* ---------------- Админка: «Магазин — заказы» ---------------- */
-  function fmtCard(card) {
-    var d = digitsOnly(card);
-    if (!d) return '';
-    return d.replace(/(\d{4})(?=\d)/g, '$1 ');
-  }
-
-  function ordersNote(text, ok) {
-    if (!ordersUi) return;
-    ordersUi.note.textContent = text || '';
-    ordersUi.note.style.color = ok ? '#1a8f45' : '#c62828';
-  }
-
   function buildOrdersCard() {
     if (ordersUi) return;
     var shopCard = $('shopAdmin');
     if (!shopCard) return;
+
+    var anchor = $('shopPayAdmin') || shopCard;
 
     var card = document.createElement('div');
     card.className = 'card';
@@ -307,13 +339,13 @@
     card.innerHTML = '' +
       '<div class="tg-head"><div>' +
         '<div class="tg-title">Магазин — заказы</div>' +
-        '<div class="tg-sub">Телефон и карта клиента, статус заказа</div>' +
+        '<div class="tg-sub">Заказы из корзины и их статус</div>' +
       '</div><span class="tg-pill" id="shopOrdersCount">0</span></div>' +
       '<p class="refresh-note" id="shopOrdersNote" aria-live="polite"></p>' +
       '<button type="button" class="btn btn-ghost btn-block btn-sm" id="shopOrdersRefresh">Обновить список</button>' +
       '<div id="shopOrdersList"></div>';
 
-    shopCard.parentNode.insertBefore(card, shopCard.nextSibling);
+    anchor.parentNode.insertBefore(card, anchor.nextSibling);
 
     ordersUi = {
       count: card.querySelector('#shopOrdersCount'),
@@ -322,23 +354,23 @@
       refresh: card.querySelector('#shopOrdersRefresh')
     };
 
-    ordersUi.refresh.addEventListener('click', function () { loadShopOrders(); });
+    ordersUi.refresh.addEventListener('click', loadShopOrders);
     loadShopOrders();
   }
 
   function loadShopOrders() {
     if (!ordersUi) return;
     var session = sessionStorage.getItem(SESSION_KEY) || '';
-    if (!session) { ordersNote('Нет доступа: войдите в админку заново', false); return; }
+    if (!session) { adminNote(ordersUi.note, 'Нет доступа: войдите в админку заново', false); return; }
 
-    ordersNote('Загружаем…', true);
+    adminNote(ordersUi.note, 'Загружаем…', true);
     apiPost({ action: 'listShopOrders', session: session }).then(function (res) {
       if (!(res && res.ok)) {
-        ordersNote('Не загружено: ' + ((res && res.error) || 'нет связи с сервером'), false);
+        adminNote(ordersUi.note, 'Не загружено: ' + ((res && res.error) || 'нет связи с сервером'), false);
         return;
       }
       renderShopOrders(res.orders || []);
-      ordersNote('', true);
+      adminNote(ordersUi.note, '', true);
     });
   }
 
@@ -360,10 +392,6 @@
             '<span>Заказ №' + esc(o.id) + ' · ' + fmtPrice(o.total) + ' ₽</span>' +
             '<span class="cart-status ' + st.cls + '">' + st.text + '</span>' +
           '</div>' +
-          '<div class="so-meta">' +
-            'Тел.: ' + esc(o.phone || '—') +
-            (o.card ? ' · Карта: ' + esc(fmtCard(o.card)) : '') +
-          '</div>' +
           (o.items ? '<div class="so-items">' + esc(o.items) + '</div>' : '') +
           '<div class="so-items">' + esc(fmtWhen(o.createdAt)) +
             (o.paidAt ? ' · оплачен ' + esc(fmtWhen(o.paidAt)) : '') +
@@ -379,15 +407,15 @@
 
   function setOrderStatus(id, status) {
     var session = sessionStorage.getItem(SESSION_KEY) || '';
-    if (!session) { ordersNote('Нет доступа: войдите в админку заново', false); return; }
+    if (!session) { adminNote(ordersUi && ordersUi.note, 'Нет доступа: войдите в админку заново', false); return; }
 
     apiPost({ action: 'setShopOrderStatus', session: session, id: id, status: status }).then(function (res) {
       if (!(res && res.ok)) {
-        ordersNote('Не изменено: ' + ((res && res.error) || 'нет связи с сервером'), false);
+        adminNote(ordersUi && ordersUi.note, 'Не изменено: ' + ((res && res.error) || 'нет связи с сервером'), false);
         return;
       }
       renderShopOrders(res.orders || []);
-      ordersNote('Статус заказа №' + id + ' изменён', true);
+      adminNote(ordersUi && ordersUi.note, 'Статус заказа №' + id + ' изменён', true);
     });
   }
 
@@ -397,22 +425,10 @@
     if (!t || !t.closest) return;
 
     if (t.closest('#cartPayBtn')) { pay(); return; }
-    if (t.closest('#cartStatusRefresh')) { refreshStatus(); return; }
 
     var so = t.closest('[data-so-status]');
     if (so && !so.disabled) {
       setOrderStatus(so.getAttribute('data-so-id'), so.getAttribute('data-so-status'));
-      return;
-    }
-  });
-
-  document.addEventListener('input', function (e) {
-    var t = e.target;
-    if (!t) return;
-    if (t.id === 'cartPhone') state.phone = t.value;
-    if (t.id === 'cartCard') {
-      t.value = digitsOnly(t.value).slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 ');
-      state.card = t.value;
     }
   });
 
@@ -426,9 +442,12 @@
         renderPay();
       }
 
-      if (!ordersUi) {
+      if (!payUi || !ordersUi) {
         var panel = $('adminPanel');
-        if (panel && !panel.classList.contains('hidden') && $('shopAdmin')) buildOrdersCard();
+        if (panel && !panel.classList.contains('hidden') && $('shopAdmin')) {
+          buildPayCard();
+          buildOrdersCard();
+        }
       }
     } catch (e) {}
   }
@@ -440,6 +459,7 @@
     injectCss();
     setInterval(tick, 400);
     tick();
+    handleReturn();
   }
 
   if (document.readyState === 'loading') {
