@@ -6,23 +6,20 @@
  *   2. Вставить этот файл целиком, сохранить (Ctrl+S).
  *   3. Deploy → Manage deployments → ✎ → Version: New version → Deploy
  *      (Execute as: Me, Who has access: Anyone).
- *   4. Адрес Web App указан в script.js (DB_URL).
- *
- * Безопасность:
- *   Пароль администратора хранится ТОЛЬКО здесь — в виде SHA-256 хеша.
- *   Вход — action 'adminLogin', дальше сервер выдаёт токен сессии,
- *   и все действия админки требуют этот токен.
- *   BOT_TOKEN, CHAT_ID, AI_KEY — в ScriptProperties, наружу не отдаются.
+ *   4. Адрес Web App указан в script.js и shop.js (DB_URL).
  *
  * API:
  *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured, cloudUtmActive, maintenanceMode, darkTheme }
  *   POST /exec  { action: 'createOrder', address, clientId, createdAt }
+ *   POST /exec  { action: 'listProducts' }                                  — публичный: товары магазина
  *   POST /exec  { action: 'saveConsent', version, ip, country, city, model, browser, os, lang, screen, timezone, lat, lon, page }
  *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }   — публичный
  *   POST /exec  { action: 'adminLogin', password }
  *   POST /exec  { action: 'adminCheck', session }
  *   POST /exec  { action: 'adminLogout', session }
  *   POST /exec  { action: 'listConsents', session }
+ *   POST /exec  { action: 'saveProduct', session, name, price, oldPrice, rating, reviews, stock, emoji, color, image }
+ *   POST /exec  { action: 'deleteProduct', session, id }
  *   POST /exec  { action: 'acceptOrder', session, id }
  *   POST /exec  { action: 'clearOrders', session }
  *   POST /exec  { action: 'saveTelegramSettings', session, botToken, chatId }
@@ -42,6 +39,11 @@ var HEADERS = ['id', 'address', 'createdAt', 'status', 'acceptedAt', 'clientId']
 var SHEET_CONSENTS = 'consents';
 var CONSENT_HEADERS = ['id', 'acceptedAt', 'version', 'ip', 'country', 'city', 'region',
                        'model', 'browser', 'os', 'lang', 'screen', 'timezone', 'lat', 'lon', 'page'];
+
+/* Магазин: товары */
+var SHEET_PRODUCTS = 'products';
+var PRODUCT_HEADERS = ['id', 'name', 'price', 'oldPrice', 'rating', 'reviews', 'stock',
+                       'emoji', 'color', 'image', 'createdAt'];
 
 var PROP_TOKEN = 'BOT_TOKEN';
 var PROP_CHAT  = 'CHAT_ID';
@@ -113,6 +115,7 @@ function doPost(e) {
     }
     if (action === 'createOrder') return createOrder_(data);
     if (action === 'saveConsent') return saveConsent_(data);
+    if (action === 'listProducts') return listProducts_();
     if (action === 'aiChat') return aiChat_(data);
 
     /* ---------- Действия админ-панели: только с токеном сессии ---------- */
@@ -121,6 +124,8 @@ function doPost(e) {
         return jsonOut({ ok: false, error: 'NO_ACCESS' });
       }
       if (action === 'listConsents') return listConsents_();
+      if (action === 'saveProduct') return saveProduct_(data);
+      if (action === 'deleteProduct') return deleteProduct_(data);
       if (action === 'acceptOrder') return acceptOrder_(data);
       if (action === 'clearOrders') return clearOrders_(data);
       if (action === 'saveTelegramSettings') return saveTelegramSettings_(data);
@@ -201,6 +206,101 @@ function saveDarkTheme_(data) {
     maintenanceMode: isMaintenanceMode_(),
     cloudUtmActive: isCloudUtmActive_()
   });
+}
+
+/* ---------------------------------------------------------
+   Магазин: товары (лист products)
+   --------------------------------------------------------- */
+
+function getProductsSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(SHEET_PRODUCTS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_PRODUCTS);
+    sh.getRange(1, 1, 1, PRODUCT_HEADERS.length).setValues([PRODUCT_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@');
+  }
+  return sh;
+}
+
+function readProducts_() {
+  var sh = getProductsSheet_();
+  var values = sh.getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < values.length; i++) {
+    var r = values[i];
+    if (!r[0] && !r[1]) continue;
+    out.push({
+      id: String(r[0]),
+      name: String(r[1] == null ? '' : r[1]),
+      price: Number(r[2]) || 0,
+      oldPrice: Number(r[3]) || 0,
+      rating: Number(r[4]) || 0,
+      reviews: Number(r[5]) || 0,
+      stock: Number(r[6]) || 0,
+      emoji: String(r[7] == null ? '' : r[7]),
+      color: String(r[8] == null || r[8] === '' ? '#e8f1fb' : r[8]),
+      image: String(r[9] == null ? '' : r[9]),
+      createdAt: toIso(r[10])
+    });
+  }
+  return out;
+}
+
+/** Публичное действие: список товаров магазина. */
+function listProducts_() {
+  var list = readProducts_();
+  return jsonOut({ ok: true, products: list, count: list.length });
+}
+
+/** Админское действие: добавить товар. */
+function saveProduct_(data) {
+  var name = String(data.name == null ? '' : data.name).trim().slice(0, 200);
+  if (name.length < 2) return jsonOut({ ok: false, error: 'Укажите название товара' });
+
+  var price = Math.max(0, Number(data.price) || 0);
+  if (!price) return jsonOut({ ok: false, error: 'Укажите цену товара' });
+
+  var list = readProducts_();
+  var max = 0;
+  for (var i = 0; i < list.length; i++) {
+    var n = parseInt(list[i].id, 10);
+    if (!isNaN(n) && n > max) max = n;
+  }
+  var id = ('000' + (max + 1)).slice(-4);
+
+  getProductsSheet_().appendRow([
+    id,
+    name,
+    price,
+    Math.max(0, Number(data.oldPrice) || 0),
+    Math.max(0, Math.min(5, Number(data.rating) || 0)),
+    Math.max(0, parseInt(data.reviews, 10) || 0),
+    Math.max(0, parseInt(data.stock, 10) || 0),
+    String(data.emoji == null ? '' : data.emoji).slice(0, 8),
+    String(data.color == null || data.color === '' ? '#e8f1fb' : data.color).slice(0, 20),
+    String(data.image == null ? '' : data.image).slice(0, 500),
+    new Date().toISOString()
+  ]);
+
+  return jsonOut({ ok: true, id: id, products: readProducts_() });
+}
+
+/** Админское действие: удалить товар по id. */
+function deleteProduct_(data) {
+  var id = String(data.id == null ? '' : data.id).trim();
+  if (!id) return jsonOut({ ok: false, error: 'Не указан товар' });
+
+  var sh = getProductsSheet_();
+  var values = sh.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][0]) === id) {
+      sh.deleteRow(i + 1);
+      return jsonOut({ ok: true, products: readProducts_() });
+    }
+  }
+  return jsonOut({ ok: false, error: 'Товар не найден' });
 }
 
 /* ---------------------------------------------------------
