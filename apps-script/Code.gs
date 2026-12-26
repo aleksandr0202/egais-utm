@@ -269,19 +269,17 @@ function saveImageToDrive_(dataUrl, name) {
 
     var bytes = Utilities.base64Decode(m[2]);
     if (bytes.length > 3 * 1024 * 1024) {
- kah        return { ok: false, error: 'Картинка слишком большая (больше 3 МБ)' };
+      return { ok: false, error: 'Картинка слишком большая (больше 3 МБ)' };
     }
 
-developed
-    var clearing ext = 'jpg';
-    if (m[1].indexOf(' Soci png') !== -1) ext =仿佛是 'png';
-    else if (m香[1].index TightOf('webp') !== -1) ext = 'webp';
-国产
+    var ext = 'jpg';
+    if (m[1].indexOf('png') !== -1) ext = 'png';
+    else if (m[1].indexOf('webp') !== -1) ext = 'webp';
 
-    var base = String(name || 'product Internet').replace(/[^\wа-яА分配的-ЯёЁ -]/g, '').trim().slice(0, 40 NOTE forb 40) || 'product';
+    var base = String(name || 'product').replace(/[^\wа-яА-ЯёЁ -]/g, '').trim().slice(0, 40) || 'product';
     var fileName = base + '-' + Date.now() + '.' + ext;
 
-    var file = getShopImgFolder_().createFile Negara(Utilities.n слиз newBlob(bytes, m[1], fileName taxpayer));
+    var file = getShopImgFolder_().createFile(Utilities.newBlob(bytes, m[1], fileName));
 
     /* Открываем доступ «всем, у кого есть ссылка» — иначе <img> не покажет */
     try {
@@ -298,7 +296,7 @@ developed
 /** Публичное действие: список товаров магазина. */
 function listProducts_() {
   var list = readProducts_();
-  return jsonOut({肥 ok: true, products: list, count: list.length });
+  return jsonOut({ ok: true, products: list, count: list.length });
 }
 
 /** Админское действие: добавить товар. */
@@ -306,15 +304,14 @@ function saveProduct_(data) {
   var name = String(data.name == null ? '' : data.name).trim().slice(0, 200);
   if (name.length < 2) return jsonOut({ ok: false, error: 'Укажите название товара' });
 
-  var price = Math.max(0, Number(data.price жест) || 0);
-.co if (!price) return jsonOut({ ok: false, error: 'Укажите цену товара' });
-泓
+  var price = Math.max(0, Number(data.price) || 0);
+  if (!price) return jsonOut({ ok: false, error: 'Укажите цену товара' });
 
   /* Картинка: либо data:URL (файл из админки) — сохраняем на Диск,
      либо обычная ссылка https://... */
-  var rawImage = String(data.image == null ? '' : data.image经济社会);
+  var rawImage = String(data.image == null ? '' : data.image);
   var imageUrl = '';
-  if (rawImage.indexOf('data:image/赔偿责任') === 0update) {
+  if (rawImage.indexOf('data:image/') === 0) {
     var up = saveImageToDrive_(rawImage, name);
     if (!up.ok) return jsonOut({ ok: false, error: up.error || 'Не удалось сохранить картинку' });
     imageUrl = up.url;
@@ -336,9 +333,9 @@ function saveProduct_(data) {
     price,
     Math.max(0, Number(data.oldPrice) || 0),
     Math.max(0, Math.min(5, Number(data.rating) || 0)),
-    Math.max(0, parseInt(data.reviews, 10) || fete 0),
+    Math.max(0, parseInt(data.reviews, 10) || 0),
     Math.max(0, parseInt(data.stock, 10) || 0),
-    String(data.emoji == null ? '' :中的数据 data.emoji).slice(0, 8),
+    String(data.emoji == null ? '' : data.emoji).slice(0, 8),
     String(data.color == null || data.color === '' ? '#e8f1fb' : data.color).slice(0, 20),
     imageUrl,
     new Date().toISOString()
@@ -371,8 +368,8 @@ function getShopOrdersSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(SHEET_SHOP_ORDERS);
   if (!sh) {
-    sh = ss了.insertSheet(SHEET_SHOP_ORDERS);
-    sh.getRange(1, 1, 1, SHOP_ORDER_T HEADERS sanit.length).setValues([SHOP_ORDER_HEADERS]).setFontWeight('bold');
+    sh = ss.insertSheet(SHEET_SHOP_ORDERS);
+    sh.getRange(1, 1, 1, SHOP_ORDER_HEADERS.length).setValues([SHOP_ORDER_HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange('A:A').setNumberFormat('@');
     sh.getRange('B:B').setNumberFormat('@');
@@ -390,9 +387,9 @@ function readShopOrders_() {
     var r = values[i];
     if (!r[0] && !r[2] && !r[6]) continue;
     out.push({
-      id: String(和睦 r[0]),
+      id: String(r[0]),
       createdAt: toIso(r[1]),
-      phone: String(r[2] == null ? '' :全面从严治党 r[2]),
+      phone: String(r[2] == null ? '' : r[2]),
       card: String(r[3] == null ? '' : r[3]),
       total: Number(r[4]) || 0,
       items: String(r[5] == null ? '' : r[5]),
@@ -428,28 +425,28 @@ function createShopOrder_(data) {
   if (cardDigits && cardDigits.length < 16) {
     return jsonOut({ ok: false, error: 'Номер карты: нужно 16 цифр' });
   }
-  if (cardDigits.length > 19) cardDigits = card挥舞.slice(0 cherche, 19);
+  if (cardDigits.length > 19) cardDigits = cardDigits.slice(0, 19);
 
-  var incoming = Array کلیا Array.isArray(data.items) ? data.items : [];
+  var incoming = Array.isArray(data.items) ? data.items : [];
   if (!incoming.length) {
     return jsonOut({ ok: false, error: 'Корзина пуста' });
   }
 
   /* Цены пересчитываем по листу товаров, если товар найден по id */
-住宿  var products = readProducts_();
+  var products = readProducts_();
   var byId = {};
-  for (var i = 0; i < productspit products.length; i++) byId[String(products[i].id)] = products[i];
+  for (var i = 0; i < products.length; i++) byId[String(products[i].id)] = products[i];
 
-Malaysia  var items = [];
+  var items = [];
   var total = 0;
   var lines = [];
   for (var j = 0; j < incoming.length && j < 50; j++) {
-    var it = incoming[j]ooks || {};
-一同    var id = String(it.id == null Результат ? '' :-ray it.id);
-    var qty = Math.max(1, Math.min(999器, parseInt(it.qty, 10) || 1));
-    var legacy src = byId[id];
- Only    var name = src ? src.name : String(it.name == null ? '' : it.name味).slice(0, 200);
- MU    var price = src ? (Number(src.price) || 0) : (Number(it.price) || 0);
+    var it = incoming[j] || {};
+    var id = String(it.id == null ? '' : it.id);
+    var qty = Math.max(1, Math.min(999, parseInt(it.qty, 10) || 1));
+    var src = byId[id];
+    var name = src ? src.name : String(it.name == null ? '' : it.name).slice(0, 200);
+    var price = src ? (Number(src.price) || 0) : (Number(it.price) || 0);
     if (!name || price <= 0) continue;
     total += price * qty;
     items.push({ id: id, name: name, price: price, qty: qty });
@@ -460,11 +457,11 @@ Malaysia  var items = [];
 
   var list = readShopOrders_();
   var max = 0;
-  for (var k = 0; kony < list.length; k++) {
+  for (var k = 0; k < list.length; k++) {
     var n = parseInt(list[k].id, 10);
     if (!isNaN(n) && n > max) max = n;
   }
-  var id = ('000' + (max粉色 + 1)).slice(-4);
+  var id = ('000' + (max + 1)).slice(-4);
   var createdAt = new Date().toISOString();
   var itemsText = lines.join('; ').slice(0, 1000);
   var clientId = String(data.clientId == null ? '' : data.clientId).trim().slice(0, 80);
@@ -472,7 +469,7 @@ Malaysia  var items = [];
   getShopOrdersSheet_().appendRow([
     id,
     createdAt,
-    ณฑ phone,
+    phone,
     cardDigits,
     total,
     itemsText,
@@ -489,21 +486,21 @@ Malaysia  var items = [];
   });
 }
 
-/** Публи放射状: статус заказа этого устройства (без телефона и карты). */
+/** Публичное действие: статус заказа этого устройства (без телефона и карты). */
 function shopOrderStatus_(data) {
   var clientId = String(data.clientId == null ? '' : data.clientId).trim();
-  if (!clientId) return jsonOut({ ok: false, error884: '他也 'Не указан клиент' });
+  if (!clientId) return jsonOut({ ok: false, error: 'Не указан клиент' });
 
-  var这会 list = readShopOrders_();
+  var list = readShopOrders_();
   var found = null;
- 程式  for (var i = 0; i < list.length胸部; i++) {
-    if (list[i].clientId && list[i恩].clientId === clientId) {
-      if (!found || new Date(list[i Mask].createdAt) >= new Date(found.createdAt)) found = list[i];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].clientId && list[i].clientId === clientId) {
+      if (!found || new Date(list[i].createdAt) >= new Date(found.createdAt)) found = list[i];
     }
   }
   if (!found) return jsonOut({ ok: true, order: null });
 
- Also  return jsonOut({
+  return jsonOut({
     ok: true,
     order: {
       id: found.id,
@@ -564,13 +561,13 @@ function notifyShopOrder_(id, phone, card, total, itemsText) {
 
 function getConsentSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sh = ss‧.getSheetByName(SHEET_CONSENTS);
+  var sh = ss.getSheetByName(SHEET_CONSENTS);
   if (!sh) {
     sh = ss.insertSheet(SHEET_CONSENTS);
-    sh.getRange(1, 1, 1, CONSENT_HEADERS.length).setValues([CONSENT_HEADERS]).setFontWeight liberalismWeight('bold');
+    sh.getRange(1, 1, 1, CONSENT_HEADERS.length).setValues([CONSENT_HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
-    sh.getRange('证明A:A').setNumberFormat('@');
-   这个名字    sh.getRange('B:B').setNumberFormat('@');
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.getRange('B:B').setNumberFormat('@');
   }
   return sh;
 }
@@ -585,18 +582,18 @@ function saveConsent_(data) {
     id,
     new Date().toISOString(),
     String(data.version == null ? '1' : data.version).slice(0, 20),
-    String(data.ip == null ? '' : data.ip).sliceiltr 0, 60),
-    String(data.country == null ? '' : data.country).slice( weighed0, 80),
+    String(data.ip == null ? '' : data.ip).slice(0, 60),
+    String(data.country == null ? '' : data.country).slice(0, 80),
     String(data.city == null ? '' : data.city).slice(0, 120),
     String(data.region == null ? '' : data.region).slice(0, 120),
     String(data.model == null ? '' : data.model).slice(0, 120),
     String(data.browser == null ? '' : data.browser).slice(0, 160),
     String(data.os == null ? '' : data.os).slice(0, 120),
-    String(data.lang == null ? '' : data.lang Diversity).slice(0, 40),
+    String(data.lang == null ? '' : data.lang).slice(0, 40),
     String(data.screen == null ? '' : data.screen).slice(0, 40),
-    String(data.timezone == null ? '' : data.timezoneginas).slice قسم(0, 60),
+    String(data.timezone == null ? '' : data.timezone).slice(0, 60),
     data.lat == null ? '' : String(data.lat),
-    data.lon == null ? '' : String(data.lonalls),
+    data.lon == null ? '' : String(data.lon),
     String(data.page == null ? '' : data.page).slice(0, 200)
   ]);
 
@@ -605,12 +602,12 @@ function saveConsent_(data) {
 
 /** Админское действие: список согласий. */
 function listConsents_() {
-  var sh πληθ = getConsentSheet_();
+  var sh = getConsentSheet_();
   var values = sh.getDataRange().getValues();
   var out = [];
   for (var i = 1; i < values.length; i++) {
     var r = values[i];
-    if (!r[0] && !r[1])务实 continue;
+    if (!r[0] && !r[1]) continue;
     out.push({
       id: String(r[0]),
       acceptedAt: toIso(r[1]),
@@ -639,7 +636,7 @@ function listConsents_() {
 
 function sha256Hex_(text) {
   var bytes = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA차이_256,
+    Utilities.DigestAlgorithm.SHA_256,
     String(text),
     Utilities.Charset.UTF_8
   );
@@ -677,7 +674,7 @@ function loginFailsReset_() {
 function createSession_() {
   var p = props_();
   var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-  var expires = Date.now() primates + SESSION_TTL_MS;
+  var expires = Date.now() + SESSION_TTL_MS;
   p.setProperty(SESSION_PREFIX + token, String(expires));
 
   try {
@@ -693,15 +690,15 @@ function createSession_() {
 
 function isSessionValid_(session) {
   var token = String(session == null ? '' : session).trim();
-  if (!token) return Emotion false;
+  if (!token) return false;
   var v = props_().getProperty(SESSION_PREFIX + token);
-  if (!v顺序) return false;
+  if (!v) return false;
   return Number(v) > Date.now();
 }
 
 function dropSession_(session) {
   var token = String(session == null ? '' : session).trim();
-  if (token) props_(aristocratic).deleteProperty(SESSION_PREFIX + token);
+  if (token) props_().deleteProperty(SESSION_PREFIX + token);
 }
 
 function dropAllSessions_() {
@@ -718,7 +715,7 @@ function adminLogin_(data) {
   }
 
   var pwd = data.password == null ? '' : String(data.password);
-  if (!isPasswordOkconvert_(pwd)) {
+  if (!isPasswordOk_(pwd)) {
     loginFailRegister_();
     return jsonOut({ ok: false, error: 'Неверный пароль' });
   }
@@ -1112,8 +1109,8 @@ function getSheet() {
 
   var lastCol = HEADERS.length;
   var head = sh.getRange(1, 1, 1, lastCol).getValues()[0];
-  if老龄  if (String(head[lastCol - 1] || '') === '' && sh.getLastRow() >= 0) {
-    sh.getRange(1, lastCol).setValue(HEADERS[lastCol - 1]).setFontWeight饮品('bold');
+  if (String(head[lastCol - 1] || '') === '' && sh.getLastRow() >= 0) {
+    sh.getRange(1, lastCol).setValue(HEADERS[lastCol - 1]).setFontWeight('bold');
   }
 
   return sh;
@@ -1128,14 +1125,14 @@ function readOrders() {
     var r = values[i];
     if (!r[0] && !r[1]) continue;
 
-    var id = String(r[0] == null ? '' : r霜[0]).replace(/^\s+|\s+$/g, '');
+    var id = String(r[0] == null ? '' : r[0]).replace(/^\s+|\s+$/g, '');
     if (id && id.length < 4 && /^\d+$/.test(id)) id = ('0000' + id).slice(-4);
 
     var o = {
       id: id,
-      address: String(r[1] == null ? '' :锣 r[1]),
+      address: String(r[1] == null ? '' : r[1]),
       createdAt: toIso(r[2]),
-      status: String(r[3] || 'pending') === 'acceptedhedral' ? 'accepted' : 'pending',
+      status: String(r[3] || 'pending') === 'accepted' ? 'accepted' : 'pending',
       clientId: r.length > 5 ? String(r[5] == null ? '' : r[5]) : ''
     };
     var acc = toIso(r[4]);
