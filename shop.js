@@ -85,8 +85,8 @@
   }
 
   function list() {
-    if (!products || !products.length) return (products && products.length === 0) ? [] : DEMO;
-    return products;
+    if (Array.isArray(products)) return products.length ? products : DEMO;
+    return DEMO;
   }
 
   function discount(p) {
@@ -147,19 +147,18 @@
         '</span>' +
       '</button>';
 
-    // Первым пунктом меню, перед «Накладные поставщиков»
     nav.insertBefore(wrap, nav.firstChild);
 
-    var btn = $('btnShop');
-    btn.addEventListener('click', function () {
-      if (typeof window.closeDrawer === 'function') window.closeDrawer();
-      else {
-        var dr = $('drawer');
-        if (dr) dr.classList.add('hidden');
-        document.body.style.overflow = '';
-      }
+    $('btnShop').addEventListener('click', function () {
+      closeDrawer();
       openShop();
     });
+  }
+
+  function closeDrawer() {
+    var dr = $('drawer');
+    if (dr) dr.classList.add('hidden');
+    document.body.style.overflow = '';
   }
 
   /* ---------------- Экран магазина ---------------- */
@@ -189,44 +188,44 @@
     $('shopSearch').addEventListener('input', renderShop);
   }
 
-  /* Основной скрипт управляет экранами сам — следим, чтобы магазин
-     не оставался открытым, когда показан другой экран */
-  function watchOtherScreens() {
-    var main = $('app');
-    if (!main || main.__shopWatched) return;
-    main.__shopWatched = true;
-    main.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('.back-btn, .drawer-item, #btnStart, #btnHowItWorks');
-      if (b && b.id !== 'btnShop' && b.id !== 'shopBack') hideShop();
-    }, true);
-  }
-
-  function hideShop() {
-    var s = $('screen-shop');
-    if (s) s.classList.remove('is-active');
-  }
-
   function openShop() {
     ensureScreen();
-    watchOtherScreens();
-
     var all = document.querySelectorAll('#app .screen');
     for (var i = 0; i < all.length; i++) all[i].classList.remove('is-active');
 
     $('screen-shop').classList.add('is-active');
     window.scrollTo(0, 0);
-
     renderShop();
     loadProductsFromServer();
   }
 
   function closeShop() {
+    var shop = $('screen-shop');
+    if (shop) shop.classList.remove('is-active');
     var home = $('screen-home');
-    if (home) {
-      hideShop();
-      home.classList.add('is-active');
-      window.scrollTo(0, 0);
-    }
+    if (home) home.classList.add('is-active');
+    window.scrollTo(0, 0);
+  }
+
+  /* Основной script.js сам переключает свои экраны — как только
+     становится активен любой другой, магазин прячем */
+  function watchScreens() {
+    var main = $('app');
+    if (!main || main.__shopObs) return;
+    main.__shopObs = true;
+
+    var obs = new MutationObserver(function () {
+      var shop = $('screen-shop');
+      if (!shop || !shop.classList.contains('is-active')) return;
+      var all = document.querySelectorAll('#app .screen');
+      for (var i = 0; i < all.length; i++) {
+        if (all[i] !== shop && all[i].classList.contains('is-active')) {
+          shop.classList.remove('is-active');
+          break;
+        }
+      }
+    });
+    obs.observe(main, { attributes: true, subtree: true, attributeFilter: ['class'] });
   }
 
   /* ---------------- Отрисовка сетки ---------------- */
@@ -234,7 +233,8 @@
     var grid = $('shopGrid');
     if (!grid) return;
 
-    var q = ($('shopSearch') && $('shopSearch').value || '').trim().toLowerCase();
+    var search = $('shopSearch');
+    var q = (search && search.value || '').trim().toLowerCase();
     var items = list().filter(function (p) {
       return !q || String(p.name || '').toLowerCase().indexOf(q) !== -1;
     });
@@ -501,7 +501,6 @@
     });
   }
 
-  /* Показ блока, когда админ вошёл: ждём появления #adminPanel без hidden */
   function watchAdmin() {
     var panel = $('adminPanel');
     if (!panel) return;
@@ -519,16 +518,18 @@
 
   /* ---------------- Старт ---------------- */
   function start() {
+    if (window.__shopStarted) return;
+    window.__shopStarted = true;
+
     injectCss();
     injectMenuItem();
     ensureScreen();
     bindGrid();
     bindAdmin();
     watchAdmin();
-    watchOtherScreens();
+    watchScreens();
     renderShop();
 
-    // Товары подтягиваем заранее, чтобы они были готовы к открытию магазина
     loadProductsFromServer();
   }
 
