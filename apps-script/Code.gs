@@ -8,28 +8,9 @@
  *      (Execute as: Me, Who has access: Anyone).
  *   4. Адрес Web App указан в script.js и shop.js (DB_URL).
  *
- * API:
- *   GET  /exec → { ok, orders, telegramConfigured, aiConfigured, cloudUtmActive, maintenanceMode, darkTheme }
- *   POST /exec  { action: 'createOrder', address, clientId, createdAt }
- *   POST /exec  { action: 'listProducts' }                                  — публичный: товары магазина
- *   POST /exec  { action: 'saveConsent', version, ip, country, city, model, browser, os, lang, screen, timezone, lat, lon, page }
- *   POST /exec  { action: 'aiChat', messages: [{role, content}, ...] }   — публичный
- *   POST /exec  { action: 'adminLogin', password }
- *   POST /exec  { action: 'adminCheck', session }
- *   POST /exec  { action: 'adminLogout', session }
- *   POST /exec  { action: 'listConsents', session }
- *   POST /exec  { action: 'saveProduct', session, name, price, oldPrice, rating, reviews, stock, emoji, color, image }
- *   POST /exec  { action: 'deleteProduct', session, id }
- *   POST /exec  { action: 'acceptOrder', session, id }
- *   POST /exec  { action: 'clearOrders', session }
- *   POST /exec  { action: 'saveTelegramSettings', session, botToken, chatId }
- *   POST /exec  { action: 'testTelegram', session }
- *   POST /exec  { action: 'saveAiSettings', session, aiUrl, aiKey, aiModel, aiSystemPrompt }
- *   POST /exec  { action: 'testAi', session }
- *   POST /exec  { action: 'saveCloudUtmStatus', session, active: true|false }
- *   POST /exec  { action: 'saveMaintenanceMode', session, enabled: true|false }
- *   POST /exec  { action: 'saveDarkTheme', session, enabled: true|false }
- *   POST /exec  { action: 'changePassword', session, oldPassword, newPassword }
+ * Картинки товаров: если в saveProduct пришёл data:URL (файл из админки,
+ * его готовит shop-photo.js), файл сохраняется на Google Диск в папку
+ * «egais-shop-images», а в таблицу пишется ссылка на превью.
  */
 
 var SHEET_NAME = 'orders';
@@ -44,6 +25,10 @@ var CONSENT_HEADERS = ['id', 'acceptedAt', 'version', 'ip', 'country', 'city', '
 var SHEET_PRODUCTS = 'products';
 var PRODUCT_HEADERS = ['id', 'name', 'price', 'oldPrice', 'rating', 'reviews', 'stock',
                        'emoji', 'color', 'image', 'createdAt'];
+
+/* Папка на Google Диске для картинок товаров */
+var SHOP_IMG_FOLDER = 'egais-shop-images';
+var PROP_IMG_FOLDER = 'SHOP_IMG_FOLDER_ID';
 
 var PROP_TOKEN = 'BOT_TOKEN';
 var PROP_CHAT  = 'CHAT_ID';
@@ -248,6 +233,55 @@ function readProducts_() {
   return out;
 }
 
+/** Папка на Google Диске для картинок товаров (создаётся при первой загрузке). */
+function getShopImgFolder_() {
+  var p = props_();
+  var id = String(p.getProperty(PROP_IMG_FOLDER) || '').trim();
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) {}
+  }
+  var it = DriveApp.getFoldersByName(SHOP_IMG_FOLDER);
+  var f = it.hasNext() ? it.next() : DriveApp.createFolder(SHOP_IMG_FOLDER);
+  try { p.setProperty(PROP_IMG_FOLDER, f.getId()); } catch (e) {}
+  return f;
+}
+
+/**
+ * Сохранить картинку из data:URL на Google Диск.
+ * Возвращает { ok: true, url } или { ok: false, error }.
+ */
+function saveImageToDrive_(dataUrl, name) {
+  try {
+    var s = String(dataUrl || '');
+    var m = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(s);
+    if (!m) return { ok: false, error: 'Неверный формат картинки' };
+
+    var bytes = Utilities.base64Decode(m[2]);
+    if (bytes.length > 3 * 1024 * 1024) {
+      return { ok: false, error: 'Картинка слишком большая (больше 3 МБ)' };
+    }
+
+    var ext = 'jpg';
+    if (m[1].indexOf('png') !== -1) ext = 'png';
+    else if (m[1].indexOf('webp') !== -1) ext = 'webp';
+
+    var base = String(name || 'product').replace(/[^\wа-яА-ЯёЁ -]/g, '').trim().slice(0, 40) || 'product';
+    var fileName = base + '-' + Date.now() + '.' + ext;
+
+    var file = getShopImgFolder_().createFile(Utilities.newBlob(bytes, m[1], fileName));
+
+    /* Открываем доступ «всем, у кого есть ссылка» — иначе <img> не покажет */
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (eShare) {}
+
+    var url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=1000';
+    return { ok: true, url: url };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
 /** Публичное действие: список товаров магазина. */
 function listProducts_() {
   var list = readProducts_();
@@ -261,6 +295,18 @@ function saveProduct_(data) {
 
   var price = Math.max(0, Number(data.price) || 0);
   if (!price) return jsonOut({ ok: false, error: 'Укажите цену товара' });
+
+  /* Картинка: либо data:URL (файл из админки) — сохраняем на Диск,
+     либо обычная ссылка https://... */
+  var rawImage = String(data.image == null ? '' : data.image);
+  var imageUrl = '';
+  if (rawImage.indexOf('data:image/') === 0) {
+    var up = saveImageToDrive_(rawImage, name);
+    if (!up.ok) return jsonOut({ ok: false, error: up.error || 'Не удалось сохранить картинку' });
+    imageUrl = up.url;
+  } else {
+    imageUrl = rawImage.slice(0, 500);
+  }
 
   var list = readProducts_();
   var max = 0;
@@ -280,7 +326,7 @@ function saveProduct_(data) {
     Math.max(0, parseInt(data.stock, 10) || 0),
     String(data.emoji == null ? '' : data.emoji).slice(0, 8),
     String(data.color == null || data.color === '' ? '#e8f1fb' : data.color).slice(0, 20),
-    String(data.image == null ? '' : data.image).slice(0, 500),
+    imageUrl,
     new Date().toISOString()
   ]);
 
