@@ -7,7 +7,8 @@
    В админке появляется карточка «Магазин — заказы»: телефон, карта, сумма,
    состав заказа, статус и кнопки смены статуса.
 
-   Подключается из shop.js (loadPayScript). Адрес Web App берётся из shop.js. */
+   Подключается из shop.js (loadPayScript). Адрес Web App вычитывается
+   из shop.js при первом запросе (или берётся из window.__shopApiUrl). */
 (function () {
   'use strict';
 
@@ -20,6 +21,7 @@
   var busy = false;
   var ordersUi = null;
   var lastHtml = '';
+  var apiUrlPromise = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -65,16 +67,32 @@
     return id;
   }
 
+  /* Адрес Apps Script: из window.__shopApiUrl или из текста shop.js */
+  function apiUrl() {
+    if (window.__shopApiUrl) return Promise.resolve(String(window.__shopApiUrl));
+    if (!apiUrlPromise) {
+      apiUrlPromise = fetch('shop.js', { cache: 'force-cache' })
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          var m = /DB_URL\s*=\s*'([^']+)'/.exec(t);
+          if (m && m[1]) { window.__shopApiUrl = m[1]; return m[1]; }
+          return '';
+        })
+        .catch(function () { return ''; });
+    }
+    return apiUrlPromise;
+  }
+
   function apiPost(payload) {
-    var url = '';
-    if (window.__shopApiUrl) url = String(window.__shopApiUrl);
-    if (!url) return Promise.resolve(null);
-    return fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-      redirect: 'follow'
-    }).then(function (r) { return r.json(); }).catch(function () { return null; });
+    return apiUrl().then(function (url) {
+      if (!url) return null;
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      }).then(function (r) { return r.json(); }).catch(function () { return null; });
+    });
   }
 
   function statusInfo(s) {
