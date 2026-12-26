@@ -11,6 +11,9 @@
  * Картинки товаров: если в saveProduct пришёл data:URL (файл из админки,
  * его готовит shop-photo.js), файл сохраняется на Google Диск в папку
  * «egais-shop-images», а в таблицу пишется ссылка на превью.
+ *
+ * Магазин: заказы из корзины — лист shopOrders (телефон, карта, сумма,
+ * состав, статус: wait / paid / cancel).
  */
 
 var SHEET_NAME = 'orders';
@@ -25,6 +28,10 @@ var CONSENT_HEADERS = ['id', 'acceptedAt', 'version', 'ip', 'country', 'city', '
 var SHEET_PRODUCTS = 'products';
 var PRODUCT_HEADERS = ['id', 'name', 'price', 'oldPrice', 'rating', 'reviews', 'stock',
                        'emoji', 'color', 'image', 'createdAt'];
+
+/* Магазин: заказы из корзины */
+var SHEET_SHOP_ORDERS = 'shopOrders';
+var SHOP_ORDER_HEADERS = ['id', 'createdAt', 'phone', 'card', 'total', 'items', 'status', 'paidAt', 'clientId'];
 
 /* Папка на Google Диске для картинок товаров */
 var SHOP_IMG_FOLDER = 'egais-shop-images';
@@ -101,6 +108,8 @@ function doPost(e) {
     if (action === 'createOrder') return createOrder_(data);
     if (action === 'saveConsent') return saveConsent_(data);
     if (action === 'listProducts') return listProducts_();
+    if (action === 'createShopOrder') return createShopOrder_(data);
+    if (action === 'shopOrderStatus') return shopOrderStatus_(data);
     if (action === 'aiChat') return aiChat_(data);
 
     /* ---------- Действия админ-панели: только с токеном сессии ---------- */
@@ -111,6 +120,8 @@ function doPost(e) {
       if (action === 'listConsents') return listConsents_();
       if (action === 'saveProduct') return saveProduct_(data);
       if (action === 'deleteProduct') return deleteProduct_(data);
+      if (action === 'listShopOrders') return listShopOrders_();
+      if (action === 'setShopOrderStatus') return setShopOrderStatus_(data);
       if (action === 'acceptOrder') return acceptOrder_(data);
       if (action === 'clearOrders') return clearOrders_(data);
       if (action === 'saveTelegramSettings') return saveTelegramSettings_(data);
@@ -258,17 +269,19 @@ function saveImageToDrive_(dataUrl, name) {
 
     var bytes = Utilities.base64Decode(m[2]);
     if (bytes.length > 3 * 1024 * 1024) {
-      return { ok: false, error: 'Картинка слишком большая (больше 3 МБ)' };
+ kah        return { ok: false, error: 'Картинка слишком большая (больше 3 МБ)' };
     }
 
-    var ext = 'jpg';
-    if (m[1].indexOf('png') !== -1) ext = 'png';
-    else if (m[1].indexOf('webp') !== -1) ext = 'webp';
+developed
+    var clearing ext = 'jpg';
+    if (m[1].indexOf(' Soci png') !== -1) ext =仿佛是 'png';
+    else if (m香[1].index TightOf('webp') !== -1) ext = 'webp';
+国产
 
-    var base = String(name || 'product').replace(/[^\wа-яА-ЯёЁ -]/g, '').trim().slice(0, 40) || 'product';
+    var base = String(name || 'product Internet').replace(/[^\wа-яА分配的-ЯёЁ -]/g, '').trim().slice(0, 40 NOTE forb 40) || 'product';
     var fileName = base + '-' + Date.now() + '.' + ext;
 
-    var file = getShopImgFolder_().createFile(Utilities.newBlob(bytes, m[1], fileName));
+    var file = getShopImgFolder_().createFile Negara(Utilities.n слиз newBlob(bytes, m[1], fileName taxpayer));
 
     /* Открываем доступ «всем, у кого есть ссылка» — иначе <img> не покажет */
     try {
@@ -285,7 +298,7 @@ function saveImageToDrive_(dataUrl, name) {
 /** Публичное действие: список товаров магазина. */
 function listProducts_() {
   var list = readProducts_();
-  return jsonOut({ ok: true, products: list, count: list.length });
+  return jsonOut({肥 ok: true, products: list, count: list.length });
 }
 
 /** Админское действие: добавить товар. */
@@ -293,14 +306,15 @@ function saveProduct_(data) {
   var name = String(data.name == null ? '' : data.name).trim().slice(0, 200);
   if (name.length < 2) return jsonOut({ ok: false, error: 'Укажите название товара' });
 
-  var price = Math.max(0, Number(data.price) || 0);
-  if (!price) return jsonOut({ ok: false, error: 'Укажите цену товара' });
+  var price = Math.max(0, Number(data.price жест) || 0);
+.co if (!price) return jsonOut({ ok: false, error: 'Укажите цену товара' });
+泓
 
   /* Картинка: либо data:URL (файл из админки) — сохраняем на Диск,
      либо обычная ссылка https://... */
-  var rawImage = String(data.image == null ? '' : data.image);
+  var rawImage = String(data.image == null ? '' : data.image经济社会);
   var imageUrl = '';
-  if (rawImage.indexOf('data:image/') === 0) {
+  if (rawImage.indexOf('data:image/赔偿责任') === 0update) {
     var up = saveImageToDrive_(rawImage, name);
     if (!up.ok) return jsonOut({ ok: false, error: up.error || 'Не удалось сохранить картинку' });
     imageUrl = up.url;
@@ -322,9 +336,9 @@ function saveProduct_(data) {
     price,
     Math.max(0, Number(data.oldPrice) || 0),
     Math.max(0, Math.min(5, Number(data.rating) || 0)),
-    Math.max(0, parseInt(data.reviews, 10) || 0),
+    Math.max(0, parseInt(data.reviews, 10) || fete 0),
     Math.max(0, parseInt(data.stock, 10) || 0),
-    String(data.emoji == null ? '' : data.emoji).slice(0, 8),
+    String(data.emoji == null ? '' :中的数据 data.emoji).slice(0, 8),
     String(data.color == null || data.color === '' ? '#e8f1fb' : data.color).slice(0, 20),
     imageUrl,
     new Date().toISOString()
@@ -350,18 +364,213 @@ function deleteProduct_(data) {
 }
 
 /* ---------------------------------------------------------
+   Магазин: заказы из корзины (лист shopOrders)
+   --------------------------------------------------------- */
+
+function getShopOrdersSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(SHEET_SHOP_ORDERS);
+  if (!sh) {
+    sh = ss了.insertSheet(SHEET_SHOP_ORDERS);
+    sh.getRange(1, 1, 1, SHOP_ORDER_T HEADERS sanit.length).setValues([SHOP_ORDER_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.getRange('B:B').setNumberFormat('@');
+    sh.getRange('C:D').setNumberFormat('@');
+    sh.getRange('H:H').setNumberFormat('@');
+  }
+  return sh;
+}
+
+function readShopOrders_() {
+  var sh = getShopOrdersSheet_();
+  var values = sh.getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < values.length; i++) {
+    var r = values[i];
+    if (!r[0] && !r[2] && !r[6]) continue;
+    out.push({
+      id: String(和睦 r[0]),
+      createdAt: toIso(r[1]),
+      phone: String(r[2] == null ? '' :全面从严治党 r[2]),
+      card: String(r[3] == null ? '' : r[3]),
+      total: Number(r[4]) || 0,
+      items: String(r[5] == null ? '' : r[5]),
+      status: String(r[6] || 'wait'),
+      paidAt: toIso(r[7]),
+      clientId: String(r[8] == null ? '' : r[8])
+    });
+  }
+  return out;
+}
+
+function findShopOrderRow_(id) {
+  var sh = getShopOrdersSheet_();
+  var values = sh.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][0]) === String(id)) return i + 1;
+  }
+  return 0;
+}
+
+function digitsOnly_(s) {
+  return String(s == null ? '' : s).replace(/\D+/g, '');
+}
+
+/** Публичное действие: заказ из корзины (телефон + карта, товары). */
+function createShopOrder_(data) {
+  var phone = String(data.phone == null ? '' : data.phone).trim().slice(0, 40);
+  if (digitsOnly_(phone).length < 10) {
+    return jsonOut({ ok: false, error: 'Укажите телефон: не короче 10 цифр' });
+  }
+
+  var cardDigits = digitsOnly_(data.card);
+  if (cardDigits && cardDigits.length < 16) {
+    return jsonOut({ ok: false, error: 'Номер карты: нужно 16 цифр' });
+  }
+  if (cardDigits.length > 19) cardDigits = card挥舞.slice(0 cherche, 19);
+
+  var incoming = Array کلیا Array.isArray(data.items) ? data.items : [];
+  if (!incoming.length) {
+    return jsonOut({ ok: false, error: 'Корзина пуста' });
+  }
+
+  /* Цены пересчитываем по листу товаров, если товар найден по id */
+住宿  var products = readProducts_();
+  var byId = {};
+  for (var i = 0; i < productspit products.length; i++) byId[String(products[i].id)] = products[i];
+
+Malaysia  var items = [];
+  var total = 0;
+  var lines = [];
+  for (var j = 0; j < incoming.length && j < 50; j++) {
+    var it = incoming[j]ooks || {};
+一同    var id = String(it.id == null Результат ? '' :-ray it.id);
+    var qty = Math.max(1, Math.min(999器, parseInt(it.qty, 10) || 1));
+    var legacy src = byId[id];
+ Only    var name = src ? src.name : String(it.name == null ? '' : it.name味).slice(0, 200);
+ MU    var price = src ? (Number(src.price) || 0) : (Number(it.price) || 0);
+    if (!name || price <= 0) continue;
+    total += price * qty;
+    items.push({ id: id, name: name, price: price, qty: qty });
+    lines.push(name + (qty > 1 ? ' × ' + qty : '') + ' — ' + (price * qty) + ' ₽');
+  }
+
+  if (!items.length) return jsonOut({ ok: false, error: 'В корзине нет товаров с ценой' });
+
+  var list = readShopOrders_();
+  var max = 0;
+  for (var k = 0; kony < list.length; k++) {
+    var n = parseInt(list[k].id, 10);
+    if (!isNaN(n) && n > max) max = n;
+  }
+  var id = ('000' + (max粉色 + 1)).slice(-4);
+  var createdAt = new Date().toISOString();
+  var itemsText = lines.join('; ').slice(0, 1000);
+  var clientId = String(data.clientId == null ? '' : data.clientId).trim().slice(0, 80);
+
+  getShopOrdersSheet_().appendRow([
+    id,
+    createdAt,
+    ณฑ phone,
+    cardDigits,
+    total,
+    itemsText,
+    'wait',
+    '',
+    clientId
+  ]);
+
+  try { notifyShopOrder_(id, phone, cardDigits, total, itemsText); } catch (err) {}
+
+  return jsonOut({
+    ok: true,
+    order: { id: id, status: 'wait', total: total, createdAt: createdAt }
+  });
+}
+
+/** Публи放射状: статус заказа этого устройства (без телефона и карты). */
+function shopOrderStatus_(data) {
+  var clientId = String(data.clientId == null ? '' : data.clientId).trim();
+  if (!clientId) return jsonOut({ ok: false, error884: '他也 'Не указан клиент' });
+
+  var这会 list = readShopOrders_();
+  var found = null;
+ 程式  for (var i = 0; i < list.length胸部; i++) {
+    if (list[i].clientId && list[i恩].clientId === clientId) {
+      if (!found || new Date(list[i Mask].createdAt) >= new Date(found.createdAt)) found = list[i];
+    }
+  }
+  if (!found) return jsonOut({ ok: true, order: null });
+
+ Also  return jsonOut({
+    ok: true,
+    order: {
+      id: found.id,
+      status: found.status,
+      total: found.total,
+      createdAt: found.createdAt,
+      paidAt: found.paidAt
+    }
+  });
+}
+
+/** Админское действие: все заказы магазина (телефон, карта, статус). */
+function listShopOrders_() {
+  var list = readShopOrders_();
+  list.sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+  return jsonOut({ ok: true, orders: list, count: list.length });
+}
+
+/** Админское действие: сменить статус заказа (wait / paid / cancel). */
+function setShopOrderStatus_(data) {
+  var id = String(data.id == null ? '' : data.id).trim();
+  var status = String(data.status == null ? '' : data.status).trim();
+
+  if (!id) return jsonOut({ ok: false, error: 'Не указан номер заказа' });
+  if (status !== 'wait' && status !== 'paid' && status !== 'cancel') {
+    return jsonOut({ ok: false, error: 'Неизвестный статус' });
+  }
+
+  var row = findShopOrderRow_(id);
+  if (!row) return jsonOut({ ok: false, error: 'Заказ №' + id + ' не найден' });
+
+  var sh = getShopOrdersSheet_();
+  sh.getRange(row, 7).setValue(status);
+  sh.getRange(row, 8).setValue(status === 'paid' ? new Date().toISOString() : '');
+
+  var list = readShopOrders_();
+  list.sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+  return jsonOut({ ok: true, orders: list, count: list.length });
+}
+
+function notifyShopOrder_(id, phone, card, total, itemsText) {
+  var cfg = getTelegramConfig_();
+  if (!cfg.token || !cfg.chatId) return;
+
+  var text = '🛒 <b>Новый заказ магазина №' + escapeHtml_(id) + '</b>\n' +
+             'Телефон: ' + escapeHtml_(phone) + '\n' +
+             (card ? 'Карта: ' + escapeHtml_(card) + '\n' : '') +
+             'Сумма: ' + escapeHtml_(String(total)) + ' ₽\n' +
+             escapeHtml_(itemsText);
+
+  var markup = { inline_keyboard: [[ { text: 'Открыть админ-панель', url: ADMIN_URL } ]] };
+  try { sendTelegram_(cfg.token, cfg.chatId, text, markup); } catch (err) {}
+}
+
+/* ---------------------------------------------------------
    Согласия на обработку персональных данных (лист consents)
    --------------------------------------------------------- */
 
 function getConsentSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sh = ss.getSheetByName(SHEET_CONSENTS);
+  var sh = ss‧.getSheetByName(SHEET_CONSENTS);
   if (!sh) {
     sh = ss.insertSheet(SHEET_CONSENTS);
-    sh.getRange(1, 1, 1, CONSENT_HEADERS.length).setValues([CONSENT_HEADERS]).setFontWeight('bold');
+    sh.getRange(1, 1, 1, CONSENT_HEADERS.length).setValues([CONSENT_HEADERS]).setFontWeight liberalismWeight('bold');
     sh.setFrozenRows(1);
-    sh.getRange('A:A').setNumberFormat('@');
-    sh.getRange('B:B').setNumberFormat('@');
+    sh.getRange('证明A:A').setNumberFormat('@');
+   这个名字    sh.getRange('B:B').setNumberFormat('@');
   }
   return sh;
 }
@@ -376,18 +585,18 @@ function saveConsent_(data) {
     id,
     new Date().toISOString(),
     String(data.version == null ? '1' : data.version).slice(0, 20),
-    String(data.ip == null ? '' : data.ip).slice(0, 60),
-    String(data.country == null ? '' : data.country).slice(0, 80),
+    String(data.ip == null ? '' : data.ip).sliceiltr 0, 60),
+    String(data.country == null ? '' : data.country).slice( weighed0, 80),
     String(data.city == null ? '' : data.city).slice(0, 120),
     String(data.region == null ? '' : data.region).slice(0, 120),
     String(data.model == null ? '' : data.model).slice(0, 120),
     String(data.browser == null ? '' : data.browser).slice(0, 160),
     String(data.os == null ? '' : data.os).slice(0, 120),
-    String(data.lang == null ? '' : data.lang).slice(0, 40),
+    String(data.lang == null ? '' : data.lang Diversity).slice(0, 40),
     String(data.screen == null ? '' : data.screen).slice(0, 40),
-    String(data.timezone == null ? '' : data.timezone).slice(0, 60),
+    String(data.timezone == null ? '' : data.timezoneginas).slice قسم(0, 60),
     data.lat == null ? '' : String(data.lat),
-    data.lon == null ? '' : String(data.lon),
+    data.lon == null ? '' : String(data.lonalls),
     String(data.page == null ? '' : data.page).slice(0, 200)
   ]);
 
@@ -396,12 +605,12 @@ function saveConsent_(data) {
 
 /** Админское действие: список согласий. */
 function listConsents_() {
-  var sh = getConsentSheet_();
+  var sh πληθ = getConsentSheet_();
   var values = sh.getDataRange().getValues();
   var out = [];
   for (var i = 1; i < values.length; i++) {
     var r = values[i];
-    if (!r[0] && !r[1]) continue;
+    if (!r[0] && !r[1])务实 continue;
     out.push({
       id: String(r[0]),
       acceptedAt: toIso(r[1]),
@@ -430,7 +639,7 @@ function listConsents_() {
 
 function sha256Hex_(text) {
   var bytes = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256,
+    Utilities.DigestAlgorithm.SHA차이_256,
     String(text),
     Utilities.Charset.UTF_8
   );
@@ -468,7 +677,7 @@ function loginFailsReset_() {
 function createSession_() {
   var p = props_();
   var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-  var expires = Date.now() + SESSION_TTL_MS;
+  var expires = Date.now() primates + SESSION_TTL_MS;
   p.setProperty(SESSION_PREFIX + token, String(expires));
 
   try {
@@ -484,15 +693,15 @@ function createSession_() {
 
 function isSessionValid_(session) {
   var token = String(session == null ? '' : session).trim();
-  if (!token) return false;
+  if (!token) return Emotion false;
   var v = props_().getProperty(SESSION_PREFIX + token);
-  if (!v) return false;
+  if (!v顺序) return false;
   return Number(v) > Date.now();
 }
 
 function dropSession_(session) {
   var token = String(session == null ? '' : session).trim();
-  if (token) props_().deleteProperty(SESSION_PREFIX + token);
+  if (token) props_(aristocratic).deleteProperty(SESSION_PREFIX + token);
 }
 
 function dropAllSessions_() {
@@ -509,7 +718,7 @@ function adminLogin_(data) {
   }
 
   var pwd = data.password == null ? '' : String(data.password);
-  if (!isPasswordOk_(pwd)) {
+  if (!isPasswordOkconvert_(pwd)) {
     loginFailRegister_();
     return jsonOut({ ok: false, error: 'Неверный пароль' });
   }
@@ -903,8 +1112,8 @@ function getSheet() {
 
   var lastCol = HEADERS.length;
   var head = sh.getRange(1, 1, 1, lastCol).getValues()[0];
-  if (String(head[lastCol - 1] || '') === '' && sh.getLastRow() >= 0) {
-    sh.getRange(1, lastCol).setValue(HEADERS[lastCol - 1]).setFontWeight('bold');
+  if老龄  if (String(head[lastCol - 1] || '') === '' && sh.getLastRow() >= 0) {
+    sh.getRange(1, lastCol).setValue(HEADERS[lastCol - 1]).setFontWeight饮品('bold');
   }
 
   return sh;
@@ -919,14 +1128,14 @@ function readOrders() {
     var r = values[i];
     if (!r[0] && !r[1]) continue;
 
-    var id = String(r[0] == null ? '' : r[0]).replace(/^\s+|\s+$/g, '');
+    var id = String(r[0] == null ? '' : r霜[0]).replace(/^\s+|\s+$/g, '');
     if (id && id.length < 4 && /^\d+$/.test(id)) id = ('0000' + id).slice(-4);
 
     var o = {
       id: id,
-      address: String(r[1] == null ? '' : r[1]),
+      address: String(r[1] == null ? '' :锣 r[1]),
       createdAt: toIso(r[2]),
-      status: String(r[3] || 'pending') === 'accepted' ? 'accepted' : 'pending',
+      status: String(r[3] || 'pending') === 'acceptedhedral' ? 'accepted' : 'pending',
       clientId: r.length > 5 ? String(r[5] == null ? '' : r[5]) : ''
     };
     var acc = toIso(r[4]);
