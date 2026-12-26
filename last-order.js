@@ -1,7 +1,8 @@
-/* ЕГАИС Cloud — окно «Моя последняя заявка» (3D) + загрузка модуля «Магазин».
+/* ЕГАИС Cloud — окно «Моя последняя заявка» (3D) + загрузка модулей «Магазин».
    Самостоятельный скрипт: подключается в index.html после script.js,
    читает кэш заявок из localStorage и открывает объёмное окно
-   при нажатии на карточку «Заявка онлайн». */
+   при нажатии на карточку «Заявка онлайн».
+   Также подключает shop.js (магазин) и shop-photo.js (картинка товара файлом). */
 (function () {
   'use strict';
 
@@ -265,14 +266,19 @@
     });
   }
 
-  /* ---------- Загрузка модуля «Магазин» (shop.js) ---------- */
-  function loadShop() {
-    if (document.getElementById('shopScript')) return;
+  /* ---------- Загрузка модулей «Магазин»: shop.js и shop-photo.js ---------- */
+  function loadScript(id, src) {
+    if (document.getElementById(id)) return;
     var s = document.createElement('script');
-    s.id = 'shopScript';
-    s.src = 'shop.js';
+    s.id = id;
+    s.src = src;
     s.defer = true;
     document.body.appendChild(s);
+  }
+
+  function loadShop() {
+    loadScript('shopScript', 'shop.js');
+    loadScript('shopPhotoScript', 'shop-photo.js');
   }
 
   function start() {
