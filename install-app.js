@@ -1,11 +1,11 @@
 /* ЕГАИС Cloud — пункт «Установить ЕГАИС Cloud» в самом низу бокового меню.
-   Сайт подключает этот файл сам (см. script.js / index.html).
-   APK лежит в репозитории: app/egais-cloud-release.apk */
+   Сайт подключает этот файл сам (см. consent.js).
+   APK лежит в корне репозитория: egais-cloud-release.apk */
 
 (function () {
   'use strict';
 
-  var APK_URL = 'app/egais-cloud-release.apk';
+  var APK_URL = 'egais-cloud-release.apk';
   var APK_NAME = 'egais-cloud-release.apk';
   var BTN_ID = 'btnInstallApp';
 
