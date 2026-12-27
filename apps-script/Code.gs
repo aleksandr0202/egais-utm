@@ -1,7 +1,7 @@
 /**
  * ЕГАИС Cloud — Apps Script: ядро (маршруты, флаги, настройки).
- * Магазин — в Shop.gs; авторизация — в Auth.gs; согласия — в Consents.gs;
- * заявки — в Orders.gs; Telegram — в Telegram.gs; ИИ — в Ai.gs.
+ * Магазин — в Shop.gs; заказы клиента — в ShopClient.gs; авторизация — в Auth.gs;
+ * согласия — в Consents.gs; заявки — в Orders.gs; Telegram — в Telegram.gs; ИИ — в Ai.gs.
  */
 
 var SHEET_NAME = 'orders';
@@ -80,6 +80,8 @@ function doPost(e) {
     if (action === 'createShopOrder') return createShopOrder_(data);
     if (action === 'shopOrderStatus') return shopOrderStatus_(data);
     if (action === 'shopOrderReturn') return shopOrderReturn_(data);
+    /* Заказы этого устройства — для окна «Мои заказы» в магазине */
+    if (action === 'shopOrdersByClient') return shopOrdersByClient_(data);
     if (action === 'aiChat') return aiChat_(data);
 
     /* ---------- Действия админ-панели: только с токеном сессии ---------- */
