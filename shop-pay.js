@@ -41,10 +41,6 @@
     return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
-  function digitsOnly(s) {
-    return String(s == null ? '' : s).replace(/[^0-9]/g, '');
-  }
-
   function readJson(key, def) {
     try {
       var raw = localStorage.getItem(key);
@@ -147,6 +143,7 @@
       w = document.createElement('div');
       w.id = 'cartPayWrap';
       body.appendChild(w);
+      lastHtml = '';           /* контейнер создан заново — перерисовать */
     }
 
     var cart = readJson(CART_KEY, []);
@@ -438,7 +435,6 @@
       var modal = $('cartModal');
       var body = $('cartBody');
       if (modal && body && !modal.classList.contains('hidden') && !$('cartPayWrap')) {
-        lastHtml = '';
         renderPay();
       }
 
@@ -457,7 +453,7 @@
     window.__shopPayStarted = true;
 
     injectCss();
-    setInterval(tick, 400);
+    setInterval(tick, 150);
     tick();
     handleReturn();
   }
