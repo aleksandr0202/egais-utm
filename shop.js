@@ -1,7 +1,7 @@
 /* ЕГАИС Cloud — «Магазин» (тёмно-серая 3D-тема).
    Пункт меню, экран товаров, карточка товара с кнопкой «Купить», избранное,
    поиск, корзина в localStorage, блок «Магазин — товары» в админке
-   (добавление, редактирование, удаление).
+   (добавление, редактирование, удаление, описание и галерея фото товара).
    Товары — Google Таблица (лист products) через Apps Script:
    listProducts (публично), saveProduct / deleteProduct (с токеном сессии).
    Оплата в корзине и «Магазин — заказы» в админке — в модуле shop-pay.js.
@@ -61,6 +61,18 @@
     var m = /drive\.google\.com\/thumbnail\?[^#]*\bid=([A-Za-z0-9_-]{10,})/.exec(s);
     if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600';
     return s;
+  }
+
+  /* Все фото товара: images (галерея), а если её нет — главная картинка */
+  function itemImages(p) {
+    var out = [];
+    if (p && Array.isArray(p.images)) {
+      for (var i = 0; i < p.images.length; i++) {
+        if (p.images[i]) out.push(fixImg(p.images[i]));
+      }
+    }
+    if (!out.length && p && p.image) out.push(fixImg(p.image));
+    return out;
   }
 
   /* ---------------- Данные ---------------- */
@@ -165,7 +177,12 @@
       st.textContent = '' +
         '.shop-item-img{height:auto;aspect-ratio:1/1;max-height:62vh}' +
         '.shop-item-img img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box}' +
-        '.shop-photo{object-fit:contain}';
+        '.shop-photo{object-fit:contain}' +
+        '.shop-gal{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;margin:-6px 0 12px}' +
+        '.shop-gal img{flex:none;width:64px;height:64px;object-fit:contain;border-radius:10px;background:#1c222b;border:1px solid #3a424d;cursor:pointer;padding:3px;box-sizing:border-box}' +
+        '.shop-gal img.is-on{border-color:#4f86c6;box-shadow:0 0 0 2px rgba(79,134,198,.35)}' +
+        '.shop-desc{white-space:pre-line;color:#cbd5e1;font-size:13.5px;line-height:1.5;margin:0 0 12px}' +
+        '.shop-item-img span.shop-emoji{font-size:92px}';
       document.head.appendChild(st);
     }
   }
@@ -327,8 +344,9 @@
 
     grid.innerHTML = items.map(function (p) {
       var d = discount(p);
-      var img = p.image
-        ? '<img class="shop-photo" src="' + esc(fixImg(p.image)) + '" alt="' + esc(p.name) + '" loading="lazy">'
+      var imgs = itemImages(p);
+      var img = imgs.length
+        ? '<img class="shop-photo" src="' + esc(imgs[0]) + '" alt="' + esc(p.name) + '" loading="lazy">'
         : '<span class="shop-emoji">' + esc(p.emoji || '🛒') + '</span>';
       var fav = isFav(p.id) ? ' is-on' : '';
       var out = Number(p.stock) <= 0;
@@ -384,6 +402,14 @@
 
       m.addEventListener('click', function (e) {
         if (e.target.closest('[data-shop-close]')) closeItem();
+        var thumb = e.target.closest('[data-gal]');
+        if (thumb) {
+          var main = $('shopItemMainImg');
+          if (main) main.src = thumb.getAttribute('data-gal');
+          var th = m.querySelectorAll('.shop-gal img');
+          for (var i = 0; i < th.length; i++) th[i].classList.remove('is-on');
+          thumb.classList.add('is-on');
+        }
         var buy = e.target.closest('[data-modal-buy]');
         if (buy) {
           if (modalItem) { addToCart(modalItem); }
@@ -395,13 +421,27 @@
 
     var d = discount(p);
     var out = Number(p.stock) <= 0;
-    var img = p.image
-      ? '<img src="' + esc(fixImg(p.image)) + '" alt="' + esc(p.name) + '">'
+    var imgs = itemImages(p);
+
+    var mainImg = imgs.length
+      ? '<img id="shopItemMainImg" src="' + esc(imgs[0]) + '" alt="' + esc(p.name) + '">'
       : '<span class="shop-emoji">' + esc(p.emoji || '🛒') + '</span>';
+
+    var gal = '';
+    if (imgs.length > 1) {
+      gal = '<div class="shop-gal">' + imgs.map(function (u, i) {
+        return '<img src="' + esc(u) + '" data-gal="' + esc(u) + '" alt="' + esc(p.name) + ' — фото ' + (i + 1) + '"' + (i === 0 ? ' class="is-on"' : '') + '>';
+      }).join('') + '</div>';
+    }
+
+    var desc = String(p.description || '').trim()
+      ? '<p class="shop-desc">' + esc(String(p.description).trim()) + '</p>'
+      : '';
 
     $('shopModalTitle').textContent = p.name || 'Товар';
     $('shopModalBody').innerHTML = '' +
-      '<div class="shop-item-img" style="background:' + esc(p.color || '#1c222b') + '">' + img + '</div>' +
+      '<div class="shop-item-img" style="background:' + esc(p.color || '#1c222b') + '">' + mainImg + '</div>' +
+      gal +
       '<div class="shop-item-prices">' +
         '<span class="shop-price">' + fmtPrice(p.price) + ' ₽</span>' +
         (d ? '<span class="shop-old">' + fmtPrice(p.oldPrice) + ' ₽</span><span class="shop-disc-inline">−' + d + '%</span>' : '') +
@@ -409,6 +449,7 @@
       '<div class="shop-rate shop-rate-lg"><span class="shop-star">★</span><b>' +
         esc(Number(p.rating || 0).toFixed(1)) + '</b><span>· ' + fmtNum(p.reviews) + ' отзывов</span></div>' +
       (Number(p.stock) > 0 ? '<p class="shop-hint">В наличии: ' + fmtNum(p.stock) + ' шт.</p>' : '<p class="shop-hint">Нет в наличии.</p>') +
+      desc +
       '<p class="shop-modal-note" id="shopModalNote" aria-live="polite"></p>' +
       '<button type="button" class="btn shop-btn-buy btn-block" data-modal-buy' + (out ? ' disabled' : '') + '>' + (out ? 'Нет в наличии' : 'Купить') + '</button>';
 
@@ -546,6 +587,9 @@
       '</div>' +
       '<label class="field-label" for="spImage" style="margin-top:10px">Ссылка на картинку (необязательно)</label>' +
       '<input class="field input-single" id="spImage" placeholder="https://…" autocomplete="off">' +
+      '<label class="field-label" for="spDesc" style="margin-top:10px">Описание</label>' +
+      '<textarea class="field input-single" id="spDesc" rows="4" placeholder="Подробное описание товара" style="resize:vertical"></textarea>' +
+      '<input type="hidden" id="spImages" value="[]">' +
       '<button type="button" class="btn btn-primary btn-block btn-sm" id="spAdd" style="margin-top:12px">Добавить товар</button>' +
       '<button type="button" class="btn btn-ghost btn-block btn-sm hidden" id="spCancel" style="margin-top:10px">Отменить редактирование</button>' +
       '<p class="refresh-note" id="spNote" aria-live="polite"></p>' +
@@ -563,6 +607,8 @@
       rating: card.querySelector('#spRating'),
       stock: card.querySelector('#spStock'),
       image: card.querySelector('#spImage'),
+      desc: card.querySelector('#spDesc'),
+      images: card.querySelector('#spImages'),
       add: card.querySelector('#spAdd'),
       cancel: card.querySelector('#spCancel'),
       note: card.querySelector('#spNote'),
@@ -590,6 +636,12 @@
     adminUi.rating.value = p.rating || '';
     adminUi.stock.value = p.stock || '';
     adminUi.image.value = p.image || '';
+    adminUi.desc.value = p.description || '';
+    var gal = Array.isArray(p.images) ? p.images.slice() : [];
+    if (!gal.length && p.image) gal = [p.image];
+    adminUi.images.value = JSON.stringify(gal);
+    /* сообщим модулю фото, что набор изменился (shop-photo.js слушает) */
+    try { adminUi.images.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
   }
 
   function clearForm() {
@@ -602,6 +654,9 @@
     adminUi.rating.value = '';
     adminUi.stock.value = '';
     adminUi.image.value = '';
+    adminUi.desc.value = '';
+    adminUi.images.value = '[]';
+    try { adminUi.images.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
   }
 
   function startEdit(id) {
@@ -626,6 +681,15 @@
     adminUi.note.textContent = '';
   }
 
+  function readImagesField() {
+    if (!adminUi || !adminUi.images) return [];
+    try {
+      var arr = JSON.parse(adminUi.images.value || '[]');
+      if (Array.isArray(arr)) return arr.filter(function (x) { return !!x; });
+    } catch (e) {}
+    return [];
+  }
+
   function addFromAdmin() {
     if (!adminUi) return;
 
@@ -641,6 +705,9 @@
     var btnLabel = adminUi.add.textContent;
     adminUi.add.textContent = 'Сохраняем…';
 
+    var images = readImagesField();
+    if (!images.length && adminUi.image.value.trim()) images = [adminUi.image.value.trim()];
+
     var payload = {
       action: 'saveProduct',
       session: session,
@@ -652,7 +719,9 @@
       stock: Number(adminUi.stock.value) || 0,
       emoji: adminUi.emoji.value.trim(),
       color: adminUi.color.value.trim(),
-      image: adminUi.image.value.trim()
+      image: adminUi.image.value.trim() || (images[0] || ''),
+      description: (adminUi.desc ? adminUi.desc.value : '').trim(),
+      images: images
     };
 
     var oldId = editingId;
@@ -708,10 +777,13 @@
     }
 
     adminUi.list.innerHTML = items.map(function (p) {
+      var n = Array.isArray(p.images) ? p.images.length : (p.image ? 1 : 0);
       return '' +
         '<div class="sp-item">' +
           '<span class="sp-item-emoji">' + esc(p.emoji || '🛒') + '</span>' +
-          '<span class="sp-item-name">' + esc(p.name) + '</span>' +
+          '<span class="sp-item-name">' + esc(p.name) +
+            (n > 1 ? ' <span class="field-hint" style="display:inline;margin:0">· ' + n + ' фото</span>' : '') +
+          '</span>' +
           '<span class="sp-item-price">' + fmtPrice(p.price) + ' ₽</span>' +
           '<button type="button" class="sp-item-edit" data-sp-edit="' + esc(p.id) + '">Изм.</button>' +
           '<button type="button" class="sp-item-del" data-sp-del="' + esc(p.id) + '">Удалить</button>' +
