@@ -1,12 +1,16 @@
 /* ЕГАИС Cloud — нижняя панель магазина: Поиск · Заказы · Корзина · Магазин.
-   Верхний «Поиск по товарам» прячется и открывается по кнопке «Поиск» в панели.
-   «Магазин» — главная магазина: закрывает окна, прячет поиск, прокручивает наверх.
+   Окно «Мои заказы» теперь берёт статусы с сервера (action shopOrdersByClient),
+   чтобы «Оплачено» из админки было видно и на телефоне, а не только локально.
    Подключается из last-order.js после shop.js. */
 (function () {
   'use strict';
 
   var ORDER_KEYS = ['egais_shop_orders', 'egais_shop_order'];
+  var CLIENT_KEY = 'egais_shop_client';
   var activeTab = 'shop';
+  var lastOrders = [];
+  var loadingOrders = false;
+  var apiUrlPromise = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -30,6 +34,45 @@
     } catch (e) { return String(v); }
   }
 
+  /* ---------------- Сервер ---------------- */
+  function clientId() {
+    var id = '';
+    try { id = localStorage.getItem(CLIENT_KEY) || ''; } catch (e) { id = ''; }
+    if (!id) {
+      id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      try { localStorage.setItem(CLIENT_KEY, id); } catch (e) {}
+    }
+    return id;
+  }
+
+  function apiUrl() {
+    if (window.__shopApiUrl) return Promise.resolve(String(window.__shopApiUrl));
+    if (!apiUrlPromise) {
+      apiUrlPromise = fetch('shop.js', { cache: 'force-cache' })
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          var m = /DB_URL\s*=\s*'([^']+)'/.exec(t);
+          if (m && m[1]) { window.__shopApiUrl = m[1]; return m[1]; }
+          return '';
+        })
+        .catch(function () { return ''; });
+    }
+    return apiUrlPromise;
+  }
+
+  function apiPost(payload) {
+    return apiUrl().then(function (url) {
+      if (!url) return null;
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      }).then(function (r) { return r.json(); }).catch(function () { return null; });
+    });
+  }
+
+  /* ---------------- Стили ---------------- */
   function injectCss() {
     if (document.getElementById('shopTabbarCss')) return;
     var st = document.createElement('style');
@@ -57,15 +100,22 @@
       'body.shop-open #screen-shop .shop-grid{padding-bottom:96px}',
 
       /* окно «Мои заказы» */
-      '#shopOrdersModal .modal-card{background:linear-gradient(165deg,#2b323b 0%,#1e232a 100%);border:1px solid #3a424d;color:#e6edf5}',
+      '#shopOrdersModal .modal-card{background:linear-gradient(165deg,#2b323b 0%,#1e232a 100%);border:1px solid #3a424d;color:#e6edf5;max-height:calc(100dvh - 24px);overflow:hidden;display:flex;flex-direction:column}',
       '#shopOrdersModal .modal-title{color:#f1f5f9}',
       '#shopOrdersModal .modal-head{border-bottom-color:#3a424d;background:transparent}',
       '#shopOrdersModal .modal-x{background:#2b323b;border-color:#3a424d;color:#cbd5e1}',
+      '#shopOrdersModal .modal-body{overflow-y:auto;-webkit-overflow-scrolling:touch}',
       '.so2-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #3a424d;font-size:13.5px;color:#e6edf5}',
       '.so2-row:last-child{border-bottom:0}',
       '.so2-k{color:#94a8bf;flex:none}',
       '.so2-v{font-weight:600;text-align:right;word-break:break-word}',
+      '.so2-v.is-wait{color:#ffb86b}',
+      '.so2-v.is-paid{color:#5fd98a}',
+      '.so2-v.is-cancel{color:#ff8f8f}',
       '.so2-empty{text-align:center;color:#94a8bf;font-size:13.5px;padding:14px 6px}',
+      '.so2-card{border:1px solid #3a424d;border-radius:14px;padding:4px 12px;margin-bottom:10px;background:rgba(255,255,255,.03)}',
+      '.so2-refresh{width:100%;margin-top:6px;padding:10px;border-radius:12px;border:1px solid #3a424d;background:#2b323b;color:#cbd5e1;font:inherit;font-size:13px;font-weight:600;cursor:pointer}',
+      '.so2-hint{font-size:12px;color:#94a8bf;text-align:center;margin:6px 0 0}',
 
       '@media (max-width:360px){.shop-tab{font-size:9.5px}.shop-tab svg{width:18px;height:18px}}',
       '@media (prefers-reduced-motion:reduce){.shop-tab svg,.shop-tab-label,.shop-top.is-open{transition:none;animation:none}}'
@@ -171,7 +221,7 @@
     b.style.display = n ? 'grid' : 'none';
   }
 
-  /* ---------------- Окно «Мои заказы» ---------------- */
+  /* ---------------- Заказы: локально + сервер ---------------- */
   function readOrders() {
     var out = [];
     for (var k = 0; k < ORDER_KEYS.length; k++) {
@@ -183,7 +233,32 @@
         else if (v && typeof v === 'object') out.push(v);
       } catch (e) {}
     }
-    return out.filter(Boolean);
+    return mergeOrders(out);
+  }
+
+  function orderKey(o) {
+    return String(o.id || o.orderId || o.number || '');
+  }
+
+  /* Объединяем заказы по номеру: серверный статус важнее локального */
+  function mergeOrders(list) {
+    var byId = {};
+    var out = [];
+    (list || []).forEach(function (o) {
+      if (!o) return;
+      var k = orderKey(o);
+      if (!k) return;
+      if (!byId[k]) { byId[k] = o; out.push(o); return; }
+      var a = byId[k];
+      if (a.status !== 'paid' && o.status === 'paid') a.status = 'paid';
+      if (o.paidAt && !a.paidAt) a.paidAt = o.paidAt;
+    });
+    return out;
+  }
+
+  function saveOrders(list) {
+    try { localStorage.setItem(ORDER_KEYS[0], JSON.stringify(list)); } catch (e) {}
+    try { localStorage.removeItem(ORDER_KEYS[1]); } catch (e) {}
   }
 
   function orderTotal(o) {
@@ -195,6 +270,69 @@
       t += (Number(items[i].price) || 0) * (Number(items[i].qty) || 1);
     }
     return t;
+  }
+
+  function statusView(s) {
+    if (s === 'paid') return { text: 'Оплачено', cls: 'is-paid' };
+    if (s === 'cancel') return { text: 'Отменён', cls: 'is-cancel' };
+    return { text: 'Ожидает оплаты', cls: 'is-wait' };
+  }
+
+  function renderOrders(list) {
+    var body = $('shopOrdersBody');
+    if (!body) return;
+    lastOrders = list || [];
+
+    var head = '';
+    if (!lastOrders.length) {
+      body.innerHTML = '<div class="so2-empty">Заказов пока нет.<br>Добавьте товары в корзину и нажмите «Оплатить».</div>' + refreshBtn();
+      return;
+    }
+
+    var sorted = lastOrders.slice().sort(function (a, b) {
+      return new Date(b.createdAt || b.date || b.created || 0) - new Date(a.createdAt || a.date || a.created || 0);
+    });
+
+    head = sorted.map(function (o) {
+      var st = statusView(o.status);
+      var num = orderKey(o);
+      return '' +
+        '<div class="so2-card">' +
+          '<div class="so2-row"><span class="so2-k">Заказ</span><span class="so2-v">' + esc(num) + '</span></div>' +
+          '<div class="so2-row"><span class="so2-k">Дата</span><span class="so2-v">' + esc(fmtWhen(o.createdAt || o.date || o.created)) + '</span></div>' +
+          '<div class="so2-row"><span class="so2-k">Сумма</span><span class="so2-v">' + fmtPrice(orderTotal(o)) + ' ₽</span></div>' +
+          '<div class="so2-row"><span class="so2-k">Статус</span><span class="so2-v ' + st.cls + '">' + esc(st.text) + '</span></div>' +
+          (o.paidAt ? '<div class="so2-row"><span class="so2-k">Оплачен</span><span class="so2-v">' + esc(fmtWhen(o.paidAt)) + '</span></div>' : '') +
+        '</div>';
+    }).join('');
+
+    body.innerHTML = head + refreshBtn() + '<p class="so2-hint">Статус обновляется с сервера</p>';
+  }
+
+  function refreshBtn() {
+    return '<button type="button" class="so2-refresh" id="shopOrdersRefresh2"' + (loadingOrders ? ' disabled' : '') + '>' +
+      (loadingOrders ? 'Обновляем…' : 'Обновить статусы') + '</button>';
+  }
+
+  /* Запрос статусов с сервера по clientId */
+  function syncOrdersFromServer() {
+    if (loadingOrders) return Promise.resolve();
+    loadingOrders = true;
+    renderOrders(lastOrders);
+
+    return apiPost({ action: 'shopOrdersByClient', clientId: clientId() }).then(function (res) {
+      loadingOrders = false;
+      if (res && res.ok && Array.isArray(res.orders)) {
+        var merged = mergeOrders(readOrders().concat(res.orders));
+        saveOrders(merged);
+        renderOrders(merged);
+      } else {
+        renderOrders(lastOrders);
+      }
+    }, function () {
+      loadingOrders = false;
+      renderOrders(lastOrders);
+    });
   }
 
   function openOrders() {
@@ -223,25 +361,13 @@
       });
     }
 
-    var list = readOrders();
-    var body = $('shopOrdersBody');
-
-    if (!list.length) {
-      body.innerHTML = '<div class="so2-empty">Заказов пока нет.<br>Добавьте товары в корзину и нажмите «Оплатить».</div>';
-    } else {
-      body.innerHTML = list.slice().reverse().map(function (o, i) {
-        var num = o.id || o.orderId || o.number || ('№' + (i + 1));
-        var st = o.status === 'paid' ? 'Оплачено' : (o.status === 'cancel' ? 'Отменён' : 'Ожидает оплаты');
-        return '' +
-          '<div class="so2-row"><span class="so2-k">Заказ</span><span class="so2-v">' + esc(num) + '</span></div>' +
-          '<div class="so2-row"><span class="so2-k">Дата</span><span class="so2-v">' + esc(fmtWhen(o.createdAt || o.date || o.created)) + '</span></div>' +
-          '<div class="so2-row"><span class="so2-k">Сумма</span><span class="so2-v">' + fmtPrice(orderTotal(o)) + ' ₽</span></div>' +
-          '<div class="so2-row"><span class="so2-k">Статус</span><span class="so2-v">' + esc(st) + '</span></div>';
-      }).join('');
-    }
+    renderOrders(readOrders());
 
     m.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+
+    /* Сразу подтягиваем свежие статусы с сервера: админка могла поставить «Оплачено» */
+    syncOrdersFromServer();
   }
 
   function closeOrders() {
@@ -272,6 +398,10 @@
     document.addEventListener('click', function (e) {
       var c = e.target.closest && e.target.closest('[data-buy], [data-modal-buy]');
       if (c) setTimeout(syncBadge, 30);
+
+      if (e.target.closest && e.target.closest('#shopOrdersRefresh2')) {
+        syncOrdersFromServer();
+      }
     });
     document.addEventListener('egais-cart-change', function () { setTimeout(syncBadge, 20); });
     document.addEventListener('egais-cart-reset', function () { setTimeout(syncBadge, 20); });
