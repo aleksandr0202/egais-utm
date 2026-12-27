@@ -4,7 +4,10 @@
  * (без зарегистрированного кабинета заказ не создаётся) и список заказов
  * для админки с именем клиента (listShopOrdersClient).
  *
- * Файл кладётся в проект Apps Script рядом с Code.gs / Shop.gs.
+ * ВАЖНО: телефон вида «+7 (900) 053-32-32» Google Таблица при записи
+ * принимает за формулу и показывает #ERROR!. Поэтому телефон пишется
+ * как текст (префикс-апостроф + текстовый формат столбца), а при чтении
+ * значения-ошибки (#ERROR!, #NAME?, #VALUE!) вычищаются.
  */
 
 /* Личные кабинеты клиентов */
@@ -13,6 +16,24 @@ var CLIENT_HEADERS = ['id', 'clientId', 'name', 'phone', 'createdAt'];
 
 /* Колонка name в листе shopOrders (10-я, дописывается к SHOP_ORDER_HEADERS) */
 var SHOP_ORDER_NAME_COL = 10;
+
+/* ---------------------------------------------------------
+   Помощники для «опасных» значений
+   --------------------------------------------------------- */
+
+/** Префикс-апостроф: таблица сохранит строку как текст, а не как формулу. */
+function textCell_(s) {
+  return "'" + String(s == null ? '' : s);
+}
+
+/** Значение из ячейки — текст; ошибки таблицы (#ERROR! и др.) превращаем в пусто. */
+function cleanCell_(v) {
+  var s = String(v == null ? '' : v).trim();
+  if (/^#[A-ZА-Я!]+[!?]?$/i.test(s)) return '';
+  if (s.indexOf('#ERROR') === 0 || s.indexOf('#NAME') === 0 || s.indexOf('#VALUE') === 0 || s.indexOf('#REF') === 0) return '';
+  if (s.charAt(0) === "'") s = s.slice(1);
+  return s;
+}
 
 /* ---------------------------------------------------------
    Личные кабинеты (лист clients)
@@ -25,9 +46,10 @@ function getClientsSheet_() {
     sh = ss.insertSheet(SHEET_CLIENTS);
     sh.getRange(1, 1, 1, CLIENT_HEADERS.length).setValues([CLIENT_HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
-    sh.getRange('A:A').setNumberFormat('@');
-    sh.getRange('D:D').setNumberFormat('@');
   }
+  /* Формат «текст» ставим при каждом обращении — и для старого листа тоже */
+  sh.getRange('A:A').setNumberFormat('@');
+  sh.getRange('D:D').setNumberFormat('@');
   return sh;
 }
 
@@ -61,8 +83,8 @@ function readClients_() {
       row: i + 1,
       id: String(r[0]),
       clientId: String(r[1] == null ? '' : r[1]),
-      name: String(r[2] == null ? '' : r[2]),
-      phone: String(r[3] == null ? '' : r[3]),
+      name: cleanCell_(r[2]),
+      phone: cleanCell_(r[3]),
       createdAt: toIso(r[4])
     });
   }
@@ -100,7 +122,8 @@ function registerClient_(data) {
 
   if (found) {
     sh.getRange(found.row, 3).setValue(name);
-    sh.getRange(found.row, 4).setValue(pretty);
+    /* Телефон — как текст: апостроф-префикс, чтобы не стал формулой */
+    sh.getRange(found.row, 4).setValue(textCell_(pretty));
     return jsonOut({
       ok: true,
       client: { id: found.id, name: name, phone: pretty, createdAt: found.createdAt }
@@ -114,7 +137,7 @@ function registerClient_(data) {
   }
   var id = ('000' + (max + 1)).slice(-4);
   var createdAt = new Date().toISOString();
-  sh.appendRow([id, clientId, name, pretty, createdAt]);
+  sh.appendRow([id, clientId, name, textCell_(pretty), createdAt]);
 
   return jsonOut({
     ok: true,
@@ -136,9 +159,11 @@ function getClient_(data) {
    Заказы магазина: колонка name и чтение с именем
    --------------------------------------------------------- */
 
-/** Лист shopOrders с гарантированной колонкой name (10-я). */
+/** Лист shopOrders с гарантированной колонкой name (10-я) и текстовым форматом телефона. */
 function getShopOrdersSheetNamed_() {
   var sh = getShopOrdersSheet_();
+  /* Телефон и карта — строго текст: иначе «+7…» превращается в #ERROR! */
+  sh.getRange('C:D').setNumberFormat('@');
   var head = sh.getRange(1, 1, 1, SHOP_ORDER_NAME_COL).getValues()[0];
   if (String(head[SHOP_ORDER_NAME_COL - 1] || '').trim() !== 'name') {
     sh.getRange(1, SHOP_ORDER_NAME_COL).setValue('name').setFontWeight('bold');
@@ -156,14 +181,14 @@ function readShopOrdersNamed_() {
     out.push({
       id: String(r[0]),
       createdAt: toIso(r[1]),
-      phone: String(r[2] == null ? '' : r[2]),
-      card: String(r[3] == null ? '' : r[3]),
+      phone: cleanCell_(r[2]),
+      card: cleanCell_(r[3]),
       total: Number(r[4]) || 0,
       items: String(r[5] == null ? '' : r[5]),
       status: String(r[6] || 'wait'),
       paidAt: toIso(r[7]),
       clientId: String(r[8] == null ? '' : r[8]),
-      name: String(r[9] == null ? '' : r[9])
+      name: cleanCell_(r[9])
     });
   }
   return out;
@@ -177,6 +202,17 @@ function createShopOrderClient_(data) {
   var client = findClient_(data.clientId);
   if (!client) {
     return jsonOut({ ok: false, error: 'NEED_REGISTER', message: 'Необходима регистрация для заказа' });
+  }
+
+  /* Телефон: из кабинета; если в таблице он испорчен (#ERROR!) —
+     берём присланный с устройства и чиним запись в листе clients */
+  var phone = client.phone;
+  var fromDevice = normPhone_(data.phone);
+  if (fromDevice.length === 11 && (!phone || phoneDigits_(phone).length < 11)) {
+    phone = formatPhoneRu_(fromDevice);
+    try {
+      getClientsSheet_().getRange(client.row, 4).setValue(textCell_(phone));
+    } catch (eFix) {}
   }
 
   var incoming = Array.isArray(data.items) ? data.items : [];
@@ -218,7 +254,7 @@ function createShopOrderClient_(data) {
   getShopOrdersSheetNamed_().appendRow([
     id,
     createdAt,
-    client.phone,
+    textCell_(phone),
     '',
     total,
     itemsText,
@@ -230,7 +266,7 @@ function createShopOrderClient_(data) {
 
   var payUrl = buildPayUrl_(id, total);
 
-  try { notifyShopOrderClient_(id, client.name, client.phone, total, itemsText); } catch (err) {}
+  try { notifyShopOrderClient_(id, client.name, phone, total, itemsText); } catch (err) {}
 
   return jsonOut({
     ok: true,
@@ -246,7 +282,7 @@ function notifyShopOrderClient_(id, clientName, phone, total, itemsText) {
 
   var text = '🛒 <b>Новый заказ магазина №' + escapeHtml_(id) + '</b>\n' +
              'Клиент: ' + escapeHtml_(clientName) + '\n' +
-             'Телефон: ' + escapeHtml_(phone) + '\n' +
+             'Телефон: ' + escapeHtml_(phone || 'не указан') + '\n' +
              'Сумма: ' + escapeHtml_(String(total)) + ' ₽\n' +
              escapeHtml_(itemsText);
 
