@@ -1,12 +1,20 @@
 /**
  * ЕГАИС Cloud — магазин: товары, заказы из корзины и оплата по ссылке банка.
  * Дополняет Code.gs (тот же проект Apps Script, отдельный файл Shop.gs).
+ *
+ * Товар: id, name, price, oldPrice, rating, reviews, stock, emoji, color,
+ *        image (главная картинка), createdAt, description (описание),
+ *        images (JSON-массив ссылок на фото товара — галерея).
  */
 
 /* Магазин: товары */
 var SHEET_PRODUCTS = 'products';
 var PRODUCT_HEADERS = ['id', 'name', 'price', 'oldPrice', 'rating', 'reviews', 'stock',
-                       'emoji', 'color', 'image', 'createdAt'];
+                       'emoji', 'color', 'image', 'createdAt', 'description', 'images'];
+
+/* Сколько фото может быть у одного товара */
+var PRODUCT_MAX_IMAGES = 8;
+var PRODUCT_DESC_MAX = 2000;
 
 /* Магазин: заказы из корзины */
 var SHEET_SHOP_ORDERS = 'shopOrders';
@@ -32,8 +40,39 @@ function getProductsSheet_() {
     sh.getRange(1, 1, 1, PRODUCT_HEADERS.length).setValues([PRODUCT_HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange('A:A').setNumberFormat('@');
+    return sh;
   }
+
+  /* Миграция: дописываем пустые заголовки (description, images) в старый лист */
+  var need = PRODUCT_HEADERS.length;
+  var lastCol = Math.max(sh.getLastColumn(), need);
+  var head = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+  var fix = false;
+  for (var i = 0; i < need; i++) {
+    if (!String(head[i] || '').trim()) { head[i] = PRODUCT_HEADERS[i]; fix = true; }
+  }
+  if (fix) sh.getRange(1, 1, 1, need).setValues([head.slice(0, need)]).setFontWeight('bold');
+
   return sh;
+}
+
+function parseImages_(v, main) {
+  var out = [];
+  var s = String(v == null ? '' : v).trim();
+  if (s) {
+    try {
+      var arr = JSON.parse(s);
+      if (Array.isArray(arr)) {
+        for (var i = 0; i < arr.length; i++) {
+          var u = String(arr[i] == null ? '' : arr[i]).trim();
+          if (u) out.push(u);
+        }
+      }
+    } catch (e) {}
+  }
+  var m = String(main == null ? '' : main).trim();
+  if (m && out.indexOf(m) === -1) out.unshift(m);
+  return out.slice(0, PRODUCT_MAX_IMAGES);
 }
 
 function readProducts_() {
@@ -54,7 +93,9 @@ function readProducts_() {
       emoji: String(r[7] == null ? '' : r[7]),
       color: String(r[8] == null || r[8] === '' ? '#e8f1fb' : r[8]),
       image: String(r[9] == null ? '' : r[9]),
-      createdAt: toIso(r[10])
+      createdAt: toIso(r[10]),
+      description: String(r[11] == null ? '' : r[11]),
+      images: parseImages_(r[12], r[9])
     });
   }
   return out;
@@ -109,6 +150,27 @@ function saveImageToDrive_(dataUrl, name) {
   }
 }
 
+/**
+ * Сохранить список фото товара (до PRODUCT_MAX_IMAGES).
+ * Каждый элемент — data:URL (сохраняем на Диск) или готовая ссылка https://.
+ */
+function saveImagesToDrive_(arr, name) {
+  var out = [];
+  var list = Array.isArray(arr) ? arr : [];
+  for (var i = 0; i < list.length && out.length < PRODUCT_MAX_IMAGES; i++) {
+    var s = String(list[i] == null ? '' : list[i]).trim();
+    if (!s) continue;
+    if (s.indexOf('data:image/') === 0) {
+      var up = saveImageToDrive_(s, name);
+      if (!up.ok) return { ok: false, error: up.error || 'Не удалось сохранить картинку' };
+      out.push(up.url);
+    } else if (/^https?:\/\//i.test(s)) {
+      out.push(s.slice(0, 500));
+    }
+  }
+  return { ok: true, images: out };
+}
+
 /** Публичное действие: список товаров магазина. */
 function listProducts_() {
   var list = readProducts_();
@@ -135,6 +197,13 @@ function saveProduct_(data) {
     imageUrl = rawImage.slice(0, 500);
   }
 
+  /* Галерея товара — несколько фото */
+  var gal = saveImagesToDrive_(data.images, name);
+  if (!gal.ok) return jsonOut({ ok: false, error: gal.error || 'Не удалось сохранить фото' });
+  if (!imageUrl && gal.images.length) imageUrl = gal.images[0];
+
+  var description = String(data.description == null ? '' : data.description).trim().slice(0, PRODUCT_DESC_MAX);
+
   var list = readProducts_();
   var max = 0;
   for (var i = 0; i < list.length; i++) {
@@ -154,7 +223,9 @@ function saveProduct_(data) {
     String(data.emoji == null ? '' : data.emoji).slice(0, 8),
     String(data.color == null || data.color === '' ? '#e8f1fb' : data.color).slice(0, 20),
     imageUrl,
-    new Date().toISOString()
+    new Date().toISOString(),
+    description,
+    JSON.stringify(gal.images)
   ]);
 
   return jsonOut({ ok: true, id: id, products: readProducts_() });
