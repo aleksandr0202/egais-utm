@@ -1,7 +1,7 @@
 /* ЕГАИС Cloud — загрузка картинки товара ФАЙЛОМ (вместо ссылки).
    Подключается сам из last-order.js рядом с shop.js.
    Поле «Ссылка на картинку» в админке превращается в кнопку «Выбрать фото»:
-   картинка сжимается в canvas (до 900 px, JPEG 0.82) и кладётся в поле #spImage
+   картинка сжимается в canvas (до 1400 px, JPEG 0.9) и кладётся в поле #spImage
    как data:URL — shop.js отправляет его в saveProduct, а Code.gs сохраняет
    файл на Google Диск и пишет в таблицу ссылку.
 
@@ -13,8 +13,8 @@
   if (window.__shopPhotoStarted) return;
   window.__shopPhotoStarted = true;
 
-  var MAX_SIDE = 900;
-  var QUALITY = 0.82;
+  var MAX_SIDE = 1400;
+  var QUALITY = 0.9;
 
   function $(id) { return document.getElementById(id); }
 
