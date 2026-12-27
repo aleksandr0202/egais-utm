@@ -2,7 +2,7 @@
  * ЕГАИС Cloud — Apps Script: ядро (маршруты, флаги, настройки).
  * Магазин — в Shop.gs; заказы клиента и личные кабинеты — в ShopClient.gs;
  * авторизация — в Auth.gs; согласия — в Consents.gs; заявки — в Orders.gs;
- * Telegram — в Telegram.gs; ИИ — в Ai.gs.
+ * Telegram — в Telegram.gs; ИИ — в Ai.gs; очистка истории магазина — ShopClear.gs.
  */
 
 var SHEET_NAME = 'orders';
@@ -50,7 +50,8 @@ function doGet() {
     aiConfigured: isAiConfigured_(),
     cloudUtmActive: isCloudUtmActive_(),
     maintenanceMode: isMaintenanceMode_(),
-    darkTheme: isDarkTheme_()
+    darkTheme: isDarkTheme_(),
+    shopClosed: isShopClosed_()
   });
 }
 
@@ -101,6 +102,7 @@ function doPost(e) {
       if (action === 'listShopOrders') return listShopOrders_();
       if (action === 'listShopOrdersClient') return listShopOrdersClient_();
       if (action === 'setShopOrderStatus') return setShopOrderStatus_(data);
+      if (action === 'clearShopOrders') return clearShopOrders_(data);
       if (action === 'saveShopPayUrl') return saveShopPayUrl_(data);
       if (action === 'saveShopClosed') return saveShopClosed_(data);
       if (action === 'acceptOrder') return acceptOrder_(data);
