@@ -1,12 +1,13 @@
 /* ЕГАИС Cloud — оплата из корзины: одна кнопка «Оплатить».
 
-   Клиент нажимает «Оплатить» → создаётся заказ (createShopOrder) → сервер
-   отдаёт ссылку на страницу банка (payUrl) → браузер сразу переходит туда.
-   После оплаты банк возвращает на сайт с ?paid=<номер заказа>: показываем
-   «Оплата получена» и чистим корзину.
+   Клиент нажимает «Оплатить» → проверяем личный кабинет (регистрация
+   обязательна: имя + телефон, shop-client.js) → создаётся заказ
+   (createShopOrderClient) → сервер отдаёт ссылку на банк (payUrl) →
+   браузер переходит туда. После оплаты банк возвращает на сайт с
+   ?paid=<номер заказа>: показываем «Оплата получена» и чистим корзину.
 
-   В админке — блок «Магазин — оплата» (ссылка на страницу банка) и
-   «Магазин — заказы» (список, статусы, кнопки).
+   В админке — блок «Магазин — оплата» (ссылка на банк) и
+   «Магазин — заказы» (список с именем и телефоном клиента, статусы).
 
    Подключается из shop.js (loadPayScript). */
 (function () {
@@ -15,6 +16,7 @@
   var CART_KEY = 'egais_shop_cart';
   var ORDER_KEY = 'egais_shop_order';
   var CLIENT_KEY = 'egais_shop_client';
+  var PROFILE_KEY = 'egais_shop_profile';
   var SESSION_KEY = 'egais_admin_session';
 
   var busy = false;
@@ -62,6 +64,19 @@
       try { localStorage.setItem(CLIENT_KEY, id); } catch (e) {}
     }
     return id;
+  }
+
+  /* Профиль клиента (имя + телефон) — регистрация обязательна для заказа */
+  function profile() {
+    if (window.EgaisClient && typeof window.EgaisClient.get === 'function') {
+      return window.EgaisClient.get();
+    }
+    var p = readJson(PROFILE_KEY, null);
+    if (!p || typeof p !== 'object') return null;
+    var name = String(p.name || '').trim();
+    var phone = String(p.phone || '').trim();
+    if (name.length < 2 || phone.replace(/\D+/g, '').length < 10) return null;
+    return { name: name, phone: phone };
   }
 
   /* Адрес Apps Script: из window.__shopApiUrl или из текста shop.js */
@@ -117,12 +132,15 @@
     st.textContent = '' +
       '.cart-pay{margin-top:14px;padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.04)}' +
       '.cart-note{font-size:12.5px;margin:8px 0 0;min-height:16px;color:#ffb4a2}' +
+      '.cart-who{font-size:12px;color:#94a8bf;margin:0 0 8px}' +
       '.cart-status{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}' +
       '.cart-status.is-wait{background:#fff4e0;color:#8a5a00}' +
       '.cart-status.is-paid{background:#e3f6ea;color:#1a7a42}' +
       '.cart-status.is-cancel{background:#fdeaea;color:#a12d2d}' +
       '.so-item{padding:10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;margin-top:8px;font-size:13px;line-height:1.45}' +
       '.so-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700}' +
+      '.so-client{margin-top:6px;padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.05);font-size:12.5px}' +
+      '.so-client b{color:#f1f5f9}' +
       '.so-meta{margin-top:4px;opacity:.85;word-break:break-word}' +
       '.so-items{margin-top:4px;opacity:.7;font-size:12px}' +
       '.so-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}' +
@@ -149,12 +167,18 @@
     var cart = readJson(CART_KEY, []);
     if (!Array.isArray(cart)) cart = [];
 
+    var p = profile();
+    var who = p
+      ? '<div class="cart-who">Заказ от: <b>' + esc(p.name) + '</b> · ' + esc(p.phone) + '</div>'
+      : '<div class="cart-who">Для заказа нужна регистрация: имя и телефон</div>';
+
     var html = '';
     if (cart.length) {
       html += '' +
         '<div class="cart-pay">' +
-          '<p class="cart-note" id="cartPayNote" aria-live="polite"></p>' +
+          who +
           '<button type="button" class="btn btn-primary btn-block" id="cartPayBtn">Оплатить</button>' +
+          '<p class="cart-note" id="cartPayNote" aria-live="polite"></p>' +
         '</div>';
     }
 
@@ -175,6 +199,15 @@
     var cart = readJson(CART_KEY, []);
     if (!Array.isArray(cart) || !cart.length) return;
 
+    /* Регистрация обязательна: без личного кабинета заказ не создаётся */
+    if (!profile()) {
+      setNote('Необходимо зарегистрироваться для заказа');
+      if (window.EgaisClient && typeof window.EgaisClient.open === 'function') {
+        window.EgaisClient.open(true);
+      }
+      return;
+    }
+
     var items = cart.map(function (x) {
       return { id: x.id, name: x.name, price: Number(x.price) || 0, qty: Number(x.qty) || 1 };
     });
@@ -185,7 +218,7 @@
     setNote('');
 
     apiPost({
-      action: 'createShopOrder',
+      action: 'createShopOrderClient',
       items: items,
       clientId: clientId()
     }).then(function (res) {
@@ -193,6 +226,13 @@
       if (btn) { btn.disabled = false; btn.textContent = 'Оплатить'; }
 
       if (!(res && res.ok && res.order)) {
+        if (res && res.error === 'NEED_REGISTER') {
+          setNote('Необходимо зарегистрироваться для заказа');
+          if (window.EgaisClient && typeof window.EgaisClient.open === 'function') {
+            window.EgaisClient.open(true);
+          }
+          return;
+        }
         setNote('Не удалось: ' + ((res && res.error) || 'нет связи с сервером'));
         return;
       }
@@ -336,7 +376,7 @@
     card.innerHTML = '' +
       '<div class="tg-head"><div>' +
         '<div class="tg-title">Магазин — заказы</div>' +
-        '<div class="tg-sub">Заказы из корзины и их статус</div>' +
+        '<div class="tg-sub">Клиент, телефон, состав и статус заказа</div>' +
       '</div><span class="tg-pill" id="shopOrdersCount">0</span></div>' +
       '<p class="refresh-note" id="shopOrdersNote" aria-live="polite"></p>' +
       '<button type="button" class="btn btn-ghost btn-block btn-sm" id="shopOrdersRefresh">Обновить список</button>' +
@@ -361,9 +401,17 @@
     if (!session) { adminNote(ordersUi.note, 'Нет доступа: войдите в админку заново', false); return; }
 
     adminNote(ordersUi.note, 'Загружаем…', true);
-    apiPost({ action: 'listShopOrders', session: session }).then(function (res) {
+    apiPost({ action: 'listShopOrdersClient', session: session }).then(function (res) {
       if (!(res && res.ok)) {
-        adminNote(ordersUi.note, 'Не загружено: ' + ((res && res.error) || 'нет связи с сервером'), false);
+        /* старый сервер без ShopClient.gs — пробуем прежнее действие */
+        apiPost({ action: 'listShopOrders', session: session }).then(function (res2) {
+          if (!(res2 && res2.ok)) {
+            adminNote(ordersUi.note, 'Не загружено: ' + ((res2 && res2.error) || 'нет связи с сервером'), false);
+            return;
+          }
+          renderShopOrders(res2.orders || []);
+          adminNote(ordersUi.note, '', true);
+        });
         return;
       }
       renderShopOrders(res.orders || []);
@@ -383,12 +431,19 @@
     ordersUi.list.innerHTML = orders.map(function (o) {
       var st = statusInfo(o.status);
       var wait = o.status === 'wait';
+      var client = (o.name || o.phone)
+        ? '<div class="so-client">' +
+            (o.name ? 'Клиент: <b>' + esc(o.name) + '</b><br>' : '') +
+            (o.phone ? 'Телефон: <b>' + esc(o.phone) + '</b>' : '') +
+          '</div>'
+        : '';
       return '' +
         '<div class="so-item">' +
           '<div class="so-head">' +
             '<span>Заказ №' + esc(o.id) + ' · ' + fmtPrice(o.total) + ' ₽</span>' +
             '<span class="cart-status ' + st.cls + '">' + st.text + '</span>' +
           '</div>' +
+          client +
           (o.items ? '<div class="so-items">' + esc(o.items) + '</div>' : '') +
           '<div class="so-items">' + esc(fmtWhen(o.createdAt)) +
             (o.paidAt ? ' · оплачен ' + esc(fmtWhen(o.paidAt)) : '') +
@@ -429,6 +484,8 @@
     }
   });
 
+  document.addEventListener('egais-client-change', function () { lastHtml = ''; tick(); });
+
   /* ---------------- Наблюдение за корзиной и админкой ---------------- */
   function tick() {
     try {
@@ -436,6 +493,16 @@
       var body = $('cartBody');
       if (modal && body && !modal.classList.contains('hidden') && !$('cartPayWrap')) {
         renderPay();
+      } else if (modal && body && !modal.classList.contains('hidden')) {
+        /* профиль мог измениться — обновляем строку «Заказ от: …» */
+        var whoEl = body.querySelector('.cart-who');
+        if (whoEl) {
+          var p = profile();
+          var want = p
+            ? 'Заказ от: <b>' + esc(p.name) + '</b> · ' + esc(p.phone)
+            : 'Для заказа нужна регистрация: имя и телефон';
+          if (whoEl.innerHTML !== want) { whoEl.innerHTML = want; }
+        }
       }
 
       if (!payUi || !ordersUi) {
