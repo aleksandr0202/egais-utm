@@ -200,7 +200,8 @@
     if (!Array.isArray(cart) || !cart.length) return;
 
     /* Регистрация обязательна: без личного кабинета заказ не создаётся */
-    if (!profile()) {
+    var me = profile();
+    if (!me) {
       setNote('Необходимо зарегистрироваться для заказа');
       if (window.EgaisClient && typeof window.EgaisClient.open === 'function') {
         window.EgaisClient.open(true);
@@ -220,7 +221,10 @@
     apiPost({
       action: 'createShopOrderClient',
       items: items,
-      clientId: clientId()
+      clientId: clientId(),
+      /* телефон передаём с устройства: если в таблице он испорчен (#ERROR!),
+         сервер восстановит его из этого значения */
+      phone: me.phone || ''
     }).then(function (res) {
       busy = false;
       if (btn) { btn.disabled = false; btn.textContent = 'Оплатить'; }
