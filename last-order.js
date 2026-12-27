@@ -2,8 +2,9 @@
    Самостоятельный скрипт: подключается в index.html после script.js,
    читает кэш заявок из localStorage и открывает объёмное окно
    при нажатии на карточку «Заявка онлайн».
-   Также подключает shop.js (магазин), shop-photo.js (картинка товара файлом)
-   и shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Домой). */
+   Также подключает shop.js (магазин), shop-photo.js (картинка товара файлом),
+   shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Магазин)
+   и shop-client.js (личный кабинет клиента: регистрация имя + телефон). */
 (function () {
   'use strict';
 
@@ -267,7 +268,7 @@
     });
   }
 
-  /* ---------- Загрузка модулей «Магазин»: shop.js, shop-photo.js, shop-tabbar.js ---------- */
+  /* ---------- Загрузка модулей «Магазин» ---------- */
   function loadScript(id, src) {
     if (document.getElementById(id)) return;
     var s = document.createElement('script');
@@ -281,6 +282,7 @@
     loadScript('shopScript', 'shop.js');
     loadScript('shopPhotoScript', 'shop-photo.js');
     loadScript('shopTabbarScript', 'shop-tabbar.js');
+    loadScript('shopClientScript', 'shop-client.js');
   }
 
   function start() {
