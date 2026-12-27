@@ -1,7 +1,8 @@
 /**
  * ЕГАИС Cloud — Apps Script: ядро (маршруты, флаги, настройки).
- * Магазин — в Shop.gs; заказы клиента — в ShopClient.gs; авторизация — в Auth.gs;
- * согласия — в Consents.gs; заявки — в Orders.gs; Telegram — в Telegram.gs; ИИ — в Ai.gs.
+ * Магазин — в Shop.gs; заказы клиента и личные кабинеты — в ShopClient.gs;
+ * авторизация — в Auth.gs; согласия — в Consents.gs; заявки — в Orders.gs;
+ * Telegram — в Telegram.gs; ИИ — в Ai.gs.
  */
 
 var SHEET_NAME = 'orders';
@@ -78,8 +79,12 @@ function doPost(e) {
     if (action === 'saveConsent') return saveConsent_(data);
     if (action === 'listProducts') return listProducts_();
     if (action === 'createShopOrder') return createShopOrder_(data);
+    if (action === 'createShopOrderClient') return createShopOrderClient_(data);
     if (action === 'shopOrderStatus') return shopOrderStatus_(data);
     if (action === 'shopOrderReturn') return shopOrderReturn_(data);
+    /* Личный кабинет клиента: регистрация (имя + телефон) и чтение профиля */
+    if (action === 'registerClient') return registerClient_(data);
+    if (action === 'getClient') return getClient_(data);
     /* Заказы этого устройства — для окна «Мои заказы» в магазине */
     if (action === 'shopOrdersByClient') return shopOrdersByClient_(data);
     if (action === 'aiChat') return aiChat_(data);
@@ -93,6 +98,7 @@ function doPost(e) {
       if (action === 'saveProduct') return saveProduct_(data);
       if (action === 'deleteProduct') return deleteProduct_(data);
       if (action === 'listShopOrders') return listShopOrders_();
+      if (action === 'listShopOrdersClient') return listShopOrdersClient_();
       if (action === 'setShopOrderStatus') return setShopOrderStatus_(data);
       if (action === 'saveShopPayUrl') return saveShopPayUrl_(data);
       if (action === 'acceptOrder') return acceptOrder_(data);
