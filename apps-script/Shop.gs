@@ -28,6 +28,9 @@ var PROP_IMG_FOLDER = 'SHOP_IMG_FOLDER_ID';
 var PROP_PAY_URL = 'SHOP_PAY_URL';
 var SITE_URL = 'https://aleksandr0202.github.io/egais-utm/';
 
+/* Магазин приостановлен админом («Идут технические работы») */
+var PROP_SHOP_CLOSED = 'SHOP_CLOSED';
+
 /* ---------------------------------------------------------
    Магазин: товары (лист products)
    --------------------------------------------------------- */
@@ -171,10 +174,29 @@ function saveImagesToDrive_(arr, name) {
   return { ok: true, images: out };
 }
 
+/** Доступен ли магазин клиентам (админ может приостановить показ). */
+function isShopClosed_() {
+  var v = String(props_().getProperty(PROP_SHOP_CLOSED) || '').trim().toLowerCase();
+  return v === 'true' || v === '1' || v === 'yes';
+}
+
+/** Админское действие: выключить/включить магазин (технические работы). */
+function saveShopClosed_(data) {
+  var closed = data.closed === true || data.closed === 'true';
+  props_().setProperty(PROP_SHOP_CLOSED, closed ? 'true' : 'false');
+  return jsonOut({ ok: true, shopClosed: isShopClosed_() });
+}
+
 /** Публичное действие: список товаров магазина. */
 function listProducts_() {
   var list = readProducts_();
-  return jsonOut({ ok: true, products: list, count: list.length, payUrl: getShopPayUrl_() });
+  return jsonOut({
+    ok: true,
+    products: list,
+    count: list.length,
+    payUrl: getShopPayUrl_(),
+    shopClosed: isShopClosed_()
+  });
 }
 
 /** Админское действие: добавить товар. */
@@ -397,6 +419,34 @@ function shopOrderStatus_(data) {
   });
 }
 
+/**
+ * Публичное действие: статус заказа ПО НОМЕРУ (без телефона, имени и карты).
+ * Нужно, чтобы статус «Оплачено» доходил до клиента, даже если устройство
+ * сменилось (другой браузер / приложение / clientId) — «Ожидает оплаты»
+ * больше не залипает.
+ */
+function shopOrderById_(data) {
+  var id = String(data.id == null ? '' : data.id).trim();
+  if (!id) return jsonOut({ ok: false, error: 'Не указан номер заказа' });
+
+  var row = findShopOrderRow_(id);
+  if (!row) return jsonOut({ ok: false, error: 'Заказ не найден' });
+
+  var sh = getShopOrdersSheet_();
+  var r = sh.getRange(row, 1, 1, 9).getValues()[0] || [];
+
+  return jsonOut({
+    ok: true,
+    order: {
+      id: String(r[0]),
+      status: String(r[6] || 'wait'),
+      total: Number(r[4]) || 0,
+      createdAt: toIso(r[1]),
+      paidAt: toIso(r[7])
+    }
+  });
+}
+
 /** Ссылка на оплату из настроек админки. */
 function getShopPayUrl_() {
   return String(props_().getProperty(PROP_PAY_URL) || '').trim();
@@ -429,12 +479,12 @@ function saveShopPayUrl_(data) {
 
 /**
  * Возврат со страницы банка: браузер пришёл на сайт с ?paid=<id>.
- * Ставим заказ в «paid», если он принадлежит этому же устройству (clientId).
- * Примечание: это упрощённый вариант — без проверки подписи банка.
+ * Ставим заказ в «paid». Проверка clientId снята: возврат из банка может
+ * прийти в другом браузере, где clientId уже другой — статус всё равно
+ * должен стать «Оплачено».
  */
 function shopOrderReturn_(data) {
   var id = String(data.id == null ? '' : data.id).trim();
-  var clientId = String(data.clientId == null ? '' : data.clientId).trim();
   if (!id) return jsonOut({ ok: false, error: 'Не указан номер заказа' });
 
   var row = findShopOrderRow_(id);
@@ -443,11 +493,6 @@ function shopOrderReturn_(data) {
   var sh = getShopOrdersSheet_();
   var values = sh.getDataRange().getValues();
   var r = values[row - 1] || [];
-  var owner = String(r[8] == null ? '' : r[8]);
-
-  if (clientId && owner && clientId !== owner) {
-    return jsonOut({ ok: false, error: 'Заказ принадлежит другому устройству' });
-  }
 
   var status = String(r[6] || 'wait');
   if (status === 'paid') {
