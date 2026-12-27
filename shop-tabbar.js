@@ -1,11 +1,12 @@
-/* ЕГАИС Cloud — нижняя панель магазина: Поиск · Заказы · Корзина · Домой.
+/* ЕГАИС Cloud — нижняя панель магазина: Поиск · Заказы · Корзина · Магазин.
    Верхний «Поиск по товарам» прячется и открывается по кнопке «Поиск» в панели.
+   «Магазин» — главная магазина: закрывает окна, прячет поиск, прокручивает наверх.
    Подключается из last-order.js после shop.js. */
 (function () {
   'use strict';
 
   var ORDER_KEYS = ['egais_shop_orders', 'egais_shop_order'];
-  var activeTab = 'search';
+  var activeTab = 'shop';
 
   function $(id) { return document.getElementById(id); }
 
@@ -39,21 +40,21 @@
       'body.shop-open .shop-top.is-open{display:block;animation:stbDrop .22s ease both}',
       '@keyframes stbDrop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}',
 
-      /* нижняя панель */
-      '.shop-tabbar{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:2px;width:min(440px,calc(100% - 20px));padding:8px 8px 6px;border-radius:26px;background:rgba(28,33,40,.94);border:1px solid #3a424d;box-shadow:0 6px 20px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}',
+      /* нижняя панель — компактная */
+      '.shop-tabbar{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:2px;width:min(396px,calc(100% - 24px));padding:6px 6px 5px;border-radius:22px;background:rgba(28,33,40,.94);border:1px solid #3a424d;box-shadow:0 5px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}',
       'body:not(.shop-open) .shop-tabbar{display:none}',
 
-      '.shop-tab{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 2px;border:0;background:none;color:#94a8bf;font:inherit;font-size:11.5px;font-weight:600;line-height:1.1;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:color .16s ease}',
-      '.shop-tab svg{width:22px;height:22px;display:block;transition:transform .14s ease}',
+      '.shop-tab{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 2px;border:0;background:none;color:#94a8bf;font:inherit;font-size:10.5px;font-weight:600;line-height:1.1;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:color .16s ease}',
+      '.shop-tab svg{width:20px;height:20px;display:block;transition:transform .14s ease}',
       '.shop-tab:active svg{transform:scale(.9)}',
-      '.shop-tab-label{padding:2px 10px;border-radius:999px;transition:background .18s ease,color .18s ease}',
+      '.shop-tab-label{padding:2px 9px;border-radius:999px;transition:background .18s ease,color .18s ease}',
       '.shop-tab.is-on{color:#fff}',
       '.shop-tab.is-on .shop-tab-label{background:#f1f5f9;color:#1e232a}',
 
-      '.shop-tab-badge{position:absolute;top:-2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e53935;color:#fff;font-size:10.5px;font-weight:800;display:none;place-items:center;box-shadow:0 0 0 2px #1c2128}',
+      '.shop-tab-badge{position:absolute;top:-1px;right:calc(50% - 20px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#e53935;color:#fff;font-size:10px;font-weight:800;display:none;place-items:center;box-shadow:0 0 0 2px #1c2128}',
 
       /* чтобы панель не перекрывала последние карточки */
-      'body.shop-open #screen-shop .shop-grid{padding-bottom:110px}',
+      'body.shop-open #screen-shop .shop-grid{padding-bottom:96px}',
 
       /* окно «Мои заказы» */
       '#shopOrdersModal .modal-card{background:linear-gradient(165deg,#2b323b 0%,#1e232a 100%);border:1px solid #3a424d;color:#e6edf5}',
@@ -66,7 +67,7 @@
       '.so2-v{font-weight:600;text-align:right;word-break:break-word}',
       '.so2-empty{text-align:center;color:#94a8bf;font-size:13.5px;padding:14px 6px}',
 
-      '@media (max-width:360px){.shop-tab{font-size:10.5px}.shop-tab svg{width:20px;height:20px}}',
+      '@media (max-width:360px){.shop-tab{font-size:9.5px}.shop-tab svg{width:18px;height:18px}}',
       '@media (prefers-reduced-motion:reduce){.shop-tab svg,.shop-tab-label,.shop-top.is-open{transition:none;animation:none}}'
     ].join('\n');
     document.head.appendChild(st);
@@ -77,7 +78,7 @@
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.2-3.2"/></svg>',
     orders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6"/></svg>',
     cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h2.4l2.2 11.4a1.6 1.6 0 0 0 1.6 1.3h8.9a1.6 1.6 0 0 0 1.5-1.2L22 9H7.3"/><circle cx="11" cy="20.2" r="1.5"/><circle cx="18.2" cy="20.2" r="1.5"/></svg>',
-    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/></svg>'
+    shop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5 5.4 5h13.2L20 9.5"/><path d="M4 9.5h16V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9.5z"/><path d="M9.5 20v-6h5v6"/></svg>'
   };
 
   function buildTabbar() {
@@ -90,7 +91,7 @@
       '<button type="button" class="shop-tab" data-tab="search">' + ICONS.search + '<span class="shop-tab-label">Поиск</span></button>' +
       '<button type="button" class="shop-tab" data-tab="orders">' + ICONS.orders + '<span class="shop-tab-label">Заказы</span></button>' +
       '<button type="button" class="shop-tab" data-tab="cart">' + ICONS.cart + '<span class="shop-tab-badge" id="shopTabBadge"></span><span class="shop-tab-label">Корзина</span></button>' +
-      '<button type="button" class="shop-tab" data-tab="home">' + ICONS.home + '<span class="shop-tab-label">Домой</span></button>';
+      '<button type="button" class="shop-tab" data-tab="shop">' + ICONS.shop + '<span class="shop-tab-label">Магазин</span></button>';
 
     document.body.appendChild(bar);
 
@@ -109,28 +110,46 @@
             var inp = $('shopSearch');
             if (inp) setTimeout(function () { inp.focus(); }, 60);
           } else {
-            setActive('');
+            setActive('shop');
           }
         }
         return;
       }
 
       if (tab === 'orders') { setActive('orders'); openOrders(); return; }
+
       if (tab === 'cart') {
         setActive('cart');
         var c = $('shopCart');
         if (c) c.click();
         return;
       }
-      if (tab === 'home') {
-        setActive('home');
-        var bck = $('shopBack');
-        if (bck) bck.click();
-      }
+
+      if (tab === 'shop') { goShopHome(); return; }
     });
 
     setActive(activeTab);
     syncBadge();
+  }
+
+  /* «Магазин» — главная самого магазина: закрыть окна, спрятать поиск, наверх */
+  function goShopHome() {
+    ['shopModal', 'cartModal', 'shopOrdersModal'].forEach(function (id) {
+      var m = $(id);
+      if (m) m.classList.add('hidden');
+    });
+    document.body.style.overflow = '';
+
+    var shop = $('screen-shop');
+    var top = shop ? shop.querySelector('.shop-top') : null;
+    if (top) top.classList.remove('is-open');
+
+    setActive('shop');
+    if (shop) {
+      try { shop.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try { window.scrollTo(0, 0); } catch (e) {}
   }
 
   function setActive(tab) {
@@ -229,6 +248,7 @@
     var m = $('shopOrdersModal');
     if (m) m.classList.add('hidden');
     document.body.style.overflow = '';
+    setActive('shop');
   }
 
   /* ---------------- Наблюдение за открытием магазина ---------------- */
@@ -253,6 +273,8 @@
       var c = e.target.closest && e.target.closest('[data-buy], [data-modal-buy]');
       if (c) setTimeout(syncBadge, 30);
     });
+    document.addEventListener('egais-cart-change', function () { setTimeout(syncBadge, 20); });
+    document.addEventListener('egais-cart-reset', function () { setTimeout(syncBadge, 20); });
     setInterval(tick, 1500);
   }
 
