@@ -52,6 +52,17 @@
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
 
+  /* Картинки товаров лежат на Google Диске ссылкой thumbnail?sz=1000 —
+     такой размер Google отдаёт КВАДРАТОМ (картинка обрезается) и в низком
+     качестве. Переводим ссылку в «по ширине» (sz=w1600): пропорции целые,
+     чёткость выше. Работает и для старых товаров — менять таблицу не нужно. */
+  function fixImg(url) {
+    var s = String(url == null ? '' : url);
+    var m = /drive\.google\.com\/thumbnail\?[^#]*\bid=([A-Za-z0-9_-]{10,})/.exec(s);
+    if (m) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600';
+    return s;
+  }
+
   /* ---------------- Данные ---------------- */
   var products = readJson(CACHE_KEY, null);
   var favs = readJson(FAV_KEY, []);
@@ -139,12 +150,24 @@
 
   /* ---------------- Стили: подключаем shop.css ---------------- */
   function injectCss() {
-    if (document.getElementById('shopCss')) return;
-    var l = document.createElement('link');
-    l.id = 'shopCss';
-    l.rel = 'stylesheet';
-    l.href = 'shop.css';
-    document.head.appendChild(l);
+    if (!document.getElementById('shopCss')) {
+      var l = document.createElement('link');
+      l.id = 'shopCss';
+      l.rel = 'stylesheet';
+      l.href = 'shop.css';
+      document.head.appendChild(l);
+    }
+    /* Картинка товара в карточке: не режем по фиксированной высоте,
+       а показываем целиком (квадрат с object-fit: contain) */
+    if (!document.getElementById('shopImgCss')) {
+      var st = document.createElement('style');
+      st.id = 'shopImgCss';
+      st.textContent = '' +
+        '.shop-item-img{height:auto;aspect-ratio:1/1;max-height:62vh}' +
+        '.shop-item-img img{width:100%;height:100%;object-fit:contain;padding:8px;box-sizing:border-box}' +
+        '.shop-photo{object-fit:contain}';
+      document.head.appendChild(st);
+    }
   }
 
   /* ---------------- Модуль оплаты (shop-pay.js) ---------------- */
@@ -305,7 +328,7 @@
     grid.innerHTML = items.map(function (p) {
       var d = discount(p);
       var img = p.image
-        ? '<img class="shop-photo" src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy">'
+        ? '<img class="shop-photo" src="' + esc(fixImg(p.image)) + '" alt="' + esc(p.name) + '" loading="lazy">'
         : '<span class="shop-emoji">' + esc(p.emoji || '🛒') + '</span>';
       var fav = isFav(p.id) ? ' is-on' : '';
       var out = Number(p.stock) <= 0;
@@ -373,7 +396,7 @@
     var d = discount(p);
     var out = Number(p.stock) <= 0;
     var img = p.image
-      ? '<img src="' + esc(p.image) + '" alt="' + esc(p.name) + '">'
+      ? '<img src="' + esc(fixImg(p.image)) + '" alt="' + esc(p.name) + '">'
       : '<span class="shop-emoji">' + esc(p.emoji || '🛒') + '</span>';
 
     $('shopModalTitle').textContent = p.name || 'Товар';
@@ -387,8 +410,7 @@
         esc(Number(p.rating || 0).toFixed(1)) + '</b><span>· ' + fmtNum(p.reviews) + ' отзывов</span></div>' +
       (Number(p.stock) > 0 ? '<p class="shop-hint">В наличии: ' + fmtNum(p.stock) + ' шт.</p>' : '<p class="shop-hint">Нет в наличии.</p>') +
       '<p class="shop-modal-note" id="shopModalNote" aria-live="polite"></p>' +
-      '<button type="button" class="btn shop-btn-buy btn-block" data-modal-buy' + (out ? ' disabled' : '') + '>' + (out ? 'Нет в наличии' : 'Купить') + '</button>' +
-      '<button type="button" class="btn btn-ghost btn-block" data-shop-close>Понятно</button>';
+      '<button type="button" class="btn shop-btn-buy btn-block" data-modal-buy' + (out ? ' disabled' : '') + '>' + (out ? 'Нет в наличии' : 'Купить') + '</button>';
 
     m.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
