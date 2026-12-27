@@ -1,11 +1,10 @@
 /* ЕГАИС Cloud — «Магазин» (тёмно-серая 3D-тема).
    Пункт меню, экран товаров, карточка товара с кнопкой «Купить», избранное,
-   поиск, корзина в localStorage, блок «Магазин — товары» в админке
-   (добавление, редактирование, удаление, описание и галерея фото товара).
+   поиск, корзина в localStorage (кнопки − / + и «Убрать»), блок «Магазин — товары»
+   в админке (добавление, редактирование, удаление, описание и галерея фото товара).
    Товары — Google Таблица (лист products) через Apps Script:
    listProducts (публично), saveProduct / deleteProduct (с токеном сессии).
-   Оплата в корзине и «Магазин — заказы» в админке — в модуле shop-pay.js.
-   В корзине у клиента — только состав, итог и одна кнопка «Оплатить». */
+   Оплата в корзине и «Магазин — заказы» в админке — в модуле shop-pay.js. */
 (function () {
   'use strict';
 
@@ -139,6 +138,12 @@
     return n;
   }
 
+  function cartSave() {
+    writeJson(CART_KEY, cart);
+    renderCartBadge();
+    try { document.dispatchEvent(new CustomEvent('egais-cart-change')); } catch (e) {}
+  }
+
   function addToCart(p) {
     var id = String(p.id);
     var found = null;
@@ -148,8 +153,32 @@
     if (found) found.qty = (Number(found.qty) || 1) + 1;
     else cart.push({ id: id, name: p.name, price: Number(p.price) || 0, emoji: p.emoji || '🛒', qty: 1 });
 
-    writeJson(CART_KEY, cart);
-    renderCartBadge();
+    cartSave();
+  }
+
+  /* Меняем количество: −1 / +1. На нуле — удаляем позицию */
+  function cartChangeQty(id, delta) {
+    id = String(id);
+    for (var i = 0; i < cart.length; i++) {
+      if (String(cart[i].id) === id) {
+        var q = (Number(cart[i].qty) || 1) + delta;
+        if (q < 1) cart.splice(i, 1);
+        else cart[i].qty = q;
+        cartSave();
+        renderCart();
+        return;
+      }
+    }
+  }
+
+  /* Убрать товар из корзины полностью */
+  function cartRemove(id) {
+    id = String(id);
+    for (var i = 0; i < cart.length; i++) {
+      if (String(cart[i].id) === id) { cart.splice(i, 1); break; }
+    }
+    cartSave();
+    renderCart();
   }
 
   function renderCartBadge() {
@@ -184,6 +213,30 @@
         '.shop-desc{white-space:pre-line;color:#cbd5e1;font-size:13.5px;line-height:1.5;margin:0 0 12px}' +
         '.shop-item-img span.shop-emoji{font-size:92px}';
       document.head.appendChild(st);
+    }
+
+    /* Корзина: строки с количеством и кнопкой «Убрать» */
+    if (!document.getElementById('cartCss')) {
+      var cs = document.createElement('style');
+      cs.id = 'cartCss';
+      cs.textContent = '' +
+        '#cartModal .cart-row{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #3a424d;color:#e6edf5;font-size:13.5px}' +
+        '#cartModal .cart-row:last-of-type{border-bottom:0}' +
+        '#cartModal .cart-emoji{font-size:22px;line-height:1}' +
+        '#cartModal .cart-name{min-width:0;overflow-wrap:anywhere;color:#e6edf5}' +
+        '#cartModal .cart-price{font-weight:700;white-space:nowrap;color:#f1f5f9}' +
+        '#cartModal .cart-qty{display:inline-flex;align-items:center;gap:2px;background:#1a1f25;border:1px solid #3a424d;border-radius:10px;padding:2px}' +
+        '#cartModal .cart-qbtn{width:30px;height:32px;border:0;border-radius:8px;background:transparent;color:#e6edf5;font-size:18px;font-weight:700;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
+        '#cartModal .cart-qbtn:active{background:#2b333d;transform:scale(.94)}' +
+        '#cartModal .cart-qbtn:disabled{opacity:.35}' +
+        '#cartModal .cart-qnum{min-width:22px;text-align:center;font-weight:700;color:#f1f5f9;font-size:13.5px}' +
+        '#cartModal .cart-del{width:34px;height:34px;border:1px solid #5a3a3a;border-radius:10px;background:#2a1c1c;color:#ff8a72;font-size:15px;font-weight:700;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
+        '#cartModal .cart-del:active{transform:scale(.94);background:#3a2222}' +
+        '#cartModal .cart-total{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid #3a424d;color:#e6edf5;font-size:15px}' +
+        '#cartModal .cart-total b{font-size:17px;color:#fff}' +
+        '#cartModal .shop-hint{color:#94a8bf;text-align:center;padding:14px 4px}' +
+        '@media (max-width:360px){#cartModal .cart-qbtn{width:26px;height:30px}#cartModal .cart-price{font-size:12.5px}}';
+      document.head.appendChild(cs);
     }
   }
 
@@ -488,6 +541,12 @@
       document.body.appendChild(c);
       c.addEventListener('click', function (e) {
         if (e.target.closest('[data-cart-close]')) closeCart();
+        var inc = e.target.closest('[data-cart-inc]');
+        if (inc) { cartChangeQty(inc.getAttribute('data-cart-inc'), +1); return; }
+        var dec = e.target.closest('[data-cart-dec]');
+        if (dec) { cartChangeQty(dec.getAttribute('data-cart-dec'), -1); return; }
+        var del = e.target.closest('[data-cart-del]');
+        if (del) { cartRemove(del.getAttribute('data-cart-del')); }
       });
     }
     renderCart();
@@ -495,8 +554,8 @@
     document.body.style.overflow = 'hidden';
   }
 
-  /* В корзине — только состав, итог и кнопка «Оплатить» (её рисует shop-pay.js).
-     Никаких других кнопок и полей у клиента нет. */
+  /* В корзине: состав с количеством (− / +), «Убрать», итог и кнопка «Оплатить»
+     (её рисует shop-pay.js). */
   function renderCart() {
     var body = $('cartBody');
     if (!body) return;
@@ -508,10 +567,17 @@
     var rows = cart.map(function (x) {
       var q = Number(x.qty) || 1;
       total += (Number(x.price) || 0) * q;
+      var id = esc(x.id);
       return '<div class="cart-row">' +
         '<span class="cart-emoji">' + esc(x.emoji || '🛒') + '</span>' +
-        '<span class="cart-name">' + esc(x.name) + (q > 1 ? ' × ' + q : '') + '</span>' +
+        '<span class="cart-name">' + esc(x.name) + '</span>' +
+        '<span class="cart-qty">' +
+          '<button type="button" class="cart-qbtn" data-cart-dec="' + id + '" aria-label="Уменьшить количество">−</button>' +
+          '<span class="cart-qnum">' + q + '</span>' +
+          '<button type="button" class="cart-qbtn" data-cart-inc="' + id + '" aria-label="Увеличить количество">+</button>' +
+        '</span>' +
         '<span class="cart-price">' + fmtPrice((Number(x.price) || 0) * q) + ' ₽</span>' +
+        '<button type="button" class="cart-del" data-cart-del="' + id + '" aria-label="Убрать из корзины" title="Убрать из корзины">✕</button>' +
       '</div>';
     }).join('');
     body.innerHTML = rows +
