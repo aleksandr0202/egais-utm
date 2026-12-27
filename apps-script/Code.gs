@@ -81,6 +81,7 @@ function doPost(e) {
     if (action === 'createShopOrder') return createShopOrder_(data);
     if (action === 'createShopOrderClient') return createShopOrderClient_(data);
     if (action === 'shopOrderStatus') return shopOrderStatus_(data);
+    if (action === 'shopOrderById') return shopOrderById_(data);
     if (action === 'shopOrderReturn') return shopOrderReturn_(data);
     /* Личный кабинет клиента: регистрация (имя + телефон) и чтение профиля */
     if (action === 'registerClient') return registerClient_(data);
@@ -101,6 +102,7 @@ function doPost(e) {
       if (action === 'listShopOrdersClient') return listShopOrdersClient_();
       if (action === 'setShopOrderStatus') return setShopOrderStatus_(data);
       if (action === 'saveShopPayUrl') return saveShopPayUrl_(data);
+      if (action === 'saveShopClosed') return saveShopClosed_(data);
       if (action === 'acceptOrder') return acceptOrder_(data);
       if (action === 'clearOrders') return clearOrders_(data);
       if (action === 'saveTelegramSettings') return saveTelegramSettings_(data);
