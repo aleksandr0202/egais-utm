@@ -4,7 +4,8 @@
    (добавление, редактирование, удаление).
    Товары — Google Таблица (лист products) через Apps Script:
    listProducts (публично), saveProduct / deleteProduct (с токеном сессии).
-   Оплата в корзине и «Магазин — заказы» в админке — в модуле shop-pay.js. */
+   Оплата в корзине и «Магазин — заказы» в админке — в модуле shop-pay.js.
+   В корзине у клиента — только состав, итог и одна кнопка «Оплатить». */
 (function () {
   'use strict';
 
@@ -424,14 +425,6 @@
       document.body.appendChild(c);
       c.addEventListener('click', function (e) {
         if (e.target.closest('[data-cart-close]')) closeCart();
-        var rm = e.target.closest('[data-cart-rm]');
-        if (rm) {
-          var id = rm.getAttribute('data-cart-rm');
-          cart = cart.filter(function (x) { return String(x.id) !== String(id); });
-          writeJson(CART_KEY, cart);
-          renderCartBadge();
-          renderCart();
-        }
       });
     }
     renderCart();
@@ -439,12 +432,13 @@
     document.body.style.overflow = 'hidden';
   }
 
+  /* В корзине — только состав, итог и кнопка «Оплатить» (её рисует shop-pay.js).
+     Никаких других кнопок и полей у клиента нет. */
   function renderCart() {
     var body = $('cartBody');
     if (!body) return;
     if (!cart.length) {
-      body.innerHTML = '<p class="shop-hint">Корзина пуста.</p>' +
-        '<button type="button" class="btn btn-ghost btn-block" data-cart-close>Понятно</button>';
+      body.innerHTML = '<p class="shop-hint">Корзина пуста.</p>';
       return;
     }
     var total = 0;
@@ -455,12 +449,10 @@
         '<span class="cart-emoji">' + esc(x.emoji || '🛒') + '</span>' +
         '<span class="cart-name">' + esc(x.name) + (q > 1 ? ' × ' + q : '') + '</span>' +
         '<span class="cart-price">' + fmtPrice((Number(x.price) || 0) * q) + ' ₽</span>' +
-        '<button type="button" class="cart-rm" data-cart-rm="' + esc(x.id) + '">✕</button>' +
       '</div>';
     }).join('');
     body.innerHTML = rows +
-      '<div class="cart-total"><span>Итого</span><b>' + fmtPrice(total) + ' ₽</b></div>' +
-      '<button type="button" class="btn btn-ghost btn-block" data-cart-close>Закрыть</button>';
+      '<div class="cart-total"><span>Итого</span><b>' + fmtPrice(total) + ' ₽</b></div>';
   }
 
   function closeCart() {
