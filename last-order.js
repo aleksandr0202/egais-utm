@@ -3,8 +3,9 @@
    читает кэш заявок из localStorage и открывает объёмное окно
    при нажатии на карточку «Заявка онлайн».
    Также подключает shop.js (магазин), shop-photo.js (картинка товара файлом),
-   shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Магазин)
-   и shop-client.js (личный кабинет клиента: регистрация имя + телефон). */
+   shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Магазин),
+   shop-client.js (личный кабинет клиента: регистрация имя + телефон)
+   и shop-fix.js (компактная корзина, статус заказа по номеру, тех. работы). */
 (function () {
   'use strict';
 
@@ -283,6 +284,7 @@
     loadScript('shopPhotoScript', 'shop-photo.js');
     loadScript('shopTabbarScript', 'shop-tabbar.js');
     loadScript('shopClientScript', 'shop-client.js');
+    loadScript('shopFixScript', 'shop-fix.js');
   }
 
   function start() {
