@@ -4,8 +4,13 @@
 body.shop-open .app-header,
 body.shop-open .app-footer { display: none !important; }
 body.shop-open { background: #14181d; }
+
+/* Магазин занимает всю ширину окна — без полей контейнера */
 body.shop-open .container {
-  max-width: 720px;
+  max-width: none;
+  width: 100%;
+  padding-left: 0;
+  padding-right: 0;
   padding-top: max(10px, env(safe-area-inset-top));
   padding-bottom: max(18px, env(safe-area-inset-bottom));
 }
@@ -15,7 +20,7 @@ body.shop-open .container {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 12px;
+  margin: 0 10px 12px;
   padding: 8px 10px;
   border-radius: 16px;
   background: linear-gradient(160deg, #2a3038 0%, #1c2128 100%);
@@ -58,7 +63,7 @@ body.shop-open .container {
 }
 
 /* ---------- Поиск ---------- */
-.shop-top { margin-bottom: 12px; }
+.shop-top { margin: 0 10px 12px; }
 .shop-search {
   min-height: 48px;
   height: 48px;
@@ -73,14 +78,12 @@ body.shop-open .container {
 .shop-search::placeholder { color: #7d8a99; }
 .shop-search:focus { outline: none; border-color: #5b7fa8; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .45), 0 0 0 3px rgba(91, 127, 168, .25); background: #1b2027; }
 
-/* ---------- Сетка ---------- */
+/* ---------- Сетка: карточки сами подстраиваются под ширину окна, без промежутков ---------- */
 .shop-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-@media (min-width: 700px) {
-  .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0;
+  width: 100%;
 }
 
 /* ---------- Карточка товара (3D, тёмно-серая) ---------- */
@@ -89,36 +92,38 @@ body.shop-open .container {
   display: flex;
   flex-direction: column;
   background: linear-gradient(165deg, #2b323b 0%, #1e232a 100%);
-  border: 1px solid #3a424d;
-  border-radius: 16px;
+  border: 1px solid #2f3742;
+  border-top: 0;
+  border-left: 0;
+  border-radius: 0;
   overflow: hidden;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, .35), 0 10px 22px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .07);
+  box-shadow: none;
   cursor: pointer;
-  transition: transform .14s ease, box-shadow .18s ease;
+  transition: transform .14s ease;
   -webkit-tap-highlight-color: transparent;
 }
 .shop-card::after {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 16px;
+  border-radius: 0;
   background: linear-gradient(120deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 42%);
   pointer-events: none;
 }
 .shop-card:active {
-  transform: translateY(2px) scale(.985);
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, .55), 0 1px 2px rgba(0, 0, 0, .3);
+  transform: scale(.985);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, .55);
 }
 .shop-img {
   position: relative;
   aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
-  background: #1c222b;
+  background: #1c222b !important;
   overflow: hidden;
 }
 .shop-emoji { font-size: 62px; line-height: 1; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, .55)); }
-.shop-photo { width: 100%; height: 100%; object-fit: contain; display: block; padding: 6px; box-sizing: border-box; }
+.shop-photo { width: 100%; height: 100%; object-fit: contain; display: block; padding: 4px; box-sizing: border-box; }
 .shop-disc {
   position: absolute;
   left: 8px;
@@ -211,7 +216,7 @@ body.shop-open .container {
   font-size: 92px;
   margin-bottom: 14px;
   overflow: hidden;
-  background: #1c222b;
+  background: #1c222b !important;
   border: 1px solid #3a424d;
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, .5);
 }
