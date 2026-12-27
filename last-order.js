@@ -4,8 +4,10 @@
    при нажатии на карточку «Заявка онлайн».
    Также подключает shop.js (магазин), shop-photo.js (картинка товара файлом),
    shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Магазин),
-   shop-client.js (личный кабинет клиента: регистрация имя + телефон)
-   и shop-fix.js (компактная корзина, статус заказа по номеру, тех. работы). */
+   shop-client.js (личный кабинет клиента: регистрация имя + телефон),
+   shop-fix.js (компактная корзина, статус заказа по номеру, тех. работы)
+   и admin-order.js (порядок в админке: секция «Магазин», ползунок доступа,
+   кнопки очистки истории заявок и магазина). */
 (function () {
   'use strict';
 
@@ -285,6 +287,7 @@
     loadScript('shopTabbarScript', 'shop-tabbar.js');
     loadScript('shopClientScript', 'shop-client.js');
     loadScript('shopFixScript', 'shop-fix.js');
+    loadScript('adminOrderScript', 'admin-order.js');
   }
 
   function start() {
