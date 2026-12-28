@@ -6,7 +6,7 @@
    shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Магазин),
    shop-client.js (личный кабинет клиента: регистрация имя + телефон),
    shop-fix.js (компактная корзина, статус заказа по номеру, тех. работы),
-   admin-order.js (порядок в админке) и maint-repair.js (коты-ремонтники
+   admin-order.js (порядок в админке) и maint-repair.js?v=2 (коты-ремонтники
    в окне «Ведутся технические работы»). */
 (function () {
   'use strict';
@@ -14,6 +14,7 @@
   var CACHE_KEY   = 'egais_orders';
   var OUTBOX_KEY  = 'egais_outbox';
   var CURRENT_KEY = 'egais_current_order';
+  var ASSET_VER   = '2';   /* версия ассетов: сбрасывает кэш браузера */
 
   function readJson(key, def) {
     try {
@@ -288,8 +289,8 @@
     loadScript('shopClientScript', 'shop-client.js');
     loadScript('shopFixScript', 'shop-fix.js');
     loadScript('adminOrderScript', 'admin-order.js');
-    /* Коты-ремонтники в окне «Ведутся технические работы» */
-    loadScript('maintRepairScript', 'maint-repair.js');
+    /* Коты-ремонтники в окне «Ведутся технические работы» — ?v=2 сбрасывает кэш */
+    loadScript('maintRepairScript', 'maint-repair.js?v=' + ASSET_VER);
   }
 
   function start() {
