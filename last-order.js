@@ -5,9 +5,9 @@
    Также подключает shop.js (магазин), shop-photo.js (картинка товара файлом),
    shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Магазин),
    shop-client.js (личный кабинет клиента: регистрация имя + телефон),
-   shop-fix.js (компактная корзина, статус заказа по номеру, тех. работы)
-   и admin-order.js (порядок в админке: секция «Магазин», ползунок доступа,
-   кнопки очистки истории заявок и магазина). */
+   shop-fix.js (компактная корзина, статус заказа по номеру, тех. работы),
+   admin-order.js (порядок в админке) и maint-repair.js (коты-ремонтники
+   в окне «Ведутся технические работы»). */
 (function () {
   'use strict';
 
@@ -271,7 +271,7 @@
     });
   }
 
-  /* ---------- Загрузка модулей «Магазин» ---------- */
+  /* ---------- Загрузка модулей «Магазин» и картинок ---------- */
   function loadScript(id, src) {
     if (document.getElementById(id)) return;
     var s = document.createElement('script');
@@ -288,6 +288,8 @@
     loadScript('shopClientScript', 'shop-client.js');
     loadScript('shopFixScript', 'shop-fix.js');
     loadScript('adminOrderScript', 'admin-order.js');
+    /* Коты-ремонтники в окне «Ведутся технические работы» */
+    loadScript('maintRepairScript', 'maint-repair.js');
   }
 
   function start() {
