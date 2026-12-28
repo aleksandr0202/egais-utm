@@ -1,9 +1,11 @@
 /* ЕГАИС Cloud — окно «Ведутся технические работы»: мультяшные коты-ремонтники.
-   Подключается из last-order.js. Заменяет картинку .maint-art на новую SVG-сцену
-   и добавляет CSS-анимации (покачивание, дым, искры, мигающие лампочки). */
+   Версия 2 — надёжная подмена: отдельный скрипт, подключается из last-order.js
+   как maint-repair.js?v=2 (сброс кэша). Заменяет SVG внутри .maint-art при
+   загрузке и при каждом открытии модалки, ставит маркер <html data-maint-repair="2">. */
 (function () {
   'use strict';
 
+  var VER = '2';
   var STYLE_ID = 'maintRepairStyle';
   var SVG_ID = 'maintRepairSvg';
 
@@ -14,11 +16,8 @@
   }
 
   function injectStyles() {
-    if (document.getElementById(STYLE_ID)) return;
-    var st = document.createElement('style');
-    st.id = STYLE_ID;
-    st.textContent = [
-      '.mr-scene{width:100%;height:auto;display:block;border-radius:14px;box-shadow:0 2px 6px rgba(16,42,76,.10),0 10px 24px rgba(16,42,76,.12)}',
+    var css = [
+      '#maintModal .mr-scene{width:100%;height:auto;display:block;border-radius:14px;border:1px solid #c9dcef;box-shadow:0 2px 6px rgba(16,42,76,.10),0 10px 24px rgba(16,42,76,.14)}',
       '@keyframes mrSway{0%,100%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}}',
       '@keyframes mrSwaySlow{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}',
       '@keyframes mrSmoke{0%{opacity:.9;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(6px,-26px) scale(1.6)}}',
@@ -26,7 +25,6 @@
       '@keyframes mrBlink{0%,100%{opacity:1}50%{opacity:.25}}',
       '@keyframes mrSweat{0%{opacity:0;transform:translateY(0)}30%{opacity:1}100%{opacity:0;transform:translateY(14px)}}',
       '@keyframes mrSwing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}',
-      '@keyframes mrCord{0%,100%{stroke-dashoffset:0}50%{stroke-dashoffset:8}}',
       '.mr-sway{transform-origin:center bottom;animation:mrSway 2.6s ease-in-out infinite}',
       '.mr-sway-2{animation-duration:3.1s;animation-delay:.35s}',
       '.mr-sway-3{animation-duration:2.2s;animation-delay:.7s}',
@@ -46,6 +44,14 @@
       '.mr-tool{transform-origin:72% 88%;animation:mrSwing 1.9s ease-in-out infinite}',
       '@media (prefers-reduced-motion: reduce){.mr-sway,.mr-bob,.mr-smoke circle,.mr-spark,.mr-blink,.mr-sweat,.mr-tool{animation:none}}'
     ].join('\n');
+
+    var old = document.getElementById(STYLE_ID);
+    if (old && old.textContent !== css) { old.textContent = css; return; }
+    if (old) return;
+
+    var st = document.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = css;
     document.head.appendChild(st);
   }
 
@@ -66,7 +72,7 @@
 
   /* фон и пол */
   '<rect x="0" y="0" width="340" height="210" rx="14" fill="url(#mrBg)"/>' +
-  '<rect x="0" y="176" width="340" height="34" rx="0" fill="#c9dcef"/>' +
+  '<rect x="0" y="176" width="340" height="34" fill="#c9dcef"/>' +
   '<rect x="0" y="176" width="340" height="4" fill="#b7cfe6"/>' +
 
   /* сервер */
@@ -127,7 +133,6 @@
   /* КОТ 2 — запутался в проводах */
   '<g class="mr-sway mr-sway-2">' +
     '<ellipse cx="196" cy="180" rx="30" ry="7" fill="#b7cfe6"/>' +
-    '<path d="M168 146c-6 16-2 26 6 30M224 146c6 16 2 26-6 30" stroke="#2c6e49" stroke-width="4" stroke-linecap="round" opacity=".0"/>' +
     '<ellipse cx="196" cy="152" rx="22" ry="26" fill="#9aa7b8"/>' +
     '<path d="M176 140c4-14 12-20 20-20s16 6 20 20l-5 28h-30l-5-28z" fill="url(#mrVest)"/>' +
     '<rect x="173" y="152" width="46" height="6" rx="3" fill="#f7f7f7" opacity=".85"/>' +
@@ -143,7 +148,7 @@
     /* провода-петли */
     '<path d="M170 128c-14 4-20 16-12 24 6 6 16 4 18-4M222 130c14 2 22 14 16 22-5 7-15 6-18-2" stroke="#e2574c" stroke-width="3.2" stroke-linecap="round" fill="none"/>' +
     '<path d="M168 150c-10 10-2 22 10 20M226 150c10 10 2 22-10 20" stroke="#3f7fd0" stroke-width="3.2" stroke-linecap="round" fill="none"/>' +
-    '<path class="mr-spark" d="M180 168l4 6-5 1 5 8" stroke="#ffd84d" stroke-width="2.4" stroke-linecap="round" fill="none" transform-origin="180 168"/>' +
+    '<path class="mr-spark" d="M180 168l4 6-5 1 5 8" stroke="#ffd84d" stroke-width="2.4" stroke-linecap="round" fill="none"/>' +
     '<g class="mr-sweat"><path d="M220 100c2-4 4-6 4-8 0 2 2 4 4 8 0 3-2 5-4 5s-4-2-4-5z" fill="#6fc3ff"/></g>' +
   '</g>' +
 
@@ -195,29 +200,54 @@
     '«Ща, ещё одну лампочку припаяю»'
   ];
 
+  /** Заменить картинку .maint-art на сцену с котами. */
   function apply() {
     var art = document.querySelector('#maintModal .maint-art');
     if (!art) return false;
-    if (art.getAttribute('data-mr') === '1') return true;
+    if (art.getAttribute('data-mr') === VER) return true;
 
-    injectStyles();
-    art.innerHTML = svgScene();
-    art.setAttribute('data-mr', '1');
+    try {
+      injectStyles();
+      art.innerHTML = svgScene();
+      art.setAttribute('data-mr', VER);
 
-    var list = document.querySelector('#maintModal .maint-quotes');
-    if (list) {
-      list.innerHTML = QUOTES.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('');
+      var list = document.querySelector('#maintModal .maint-quotes');
+      if (list) list.innerHTML = QUOTES.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('');
+
+      document.documentElement.setAttribute('data-maint-repair', VER);
+      window.__maintRepair = { ver: VER, appliedAt: Date.now() };
+      return true;
+    } catch (e) {
+      return false;
     }
-    return true;
+  }
+
+  /**
+   * Слежение: модалка открывается через openModal() в script.js,
+   * поэтому каждые 250 мс проверяем: окно открыто и картинка ещё старая → подменяем.
+   */
+  function watch() {
+    var wasOpen = false;
+    setInterval(function () {
+      var m = document.getElementById('maintModal');
+      if (!m) return;
+      var open = !m.classList.contains('hidden');
+      if (open && (!wasOpen || m.querySelector('[data-mr]') === null)) apply();
+      wasOpen = open;
+    }, 250);
+
+    /* На случай, если разметка модалки появится позже */
+    if (window.MutationObserver) {
+      try {
+        var mo = new MutationObserver(function () { apply(); });
+        mo.observe(document.body, { childList: true, subtree: true });
+      } catch (e) {}
+    }
   }
 
   function start() {
-    if (apply()) return;
-    /* окно могло ещё не прогрузиться — следим за DOM и повторяем один раз */
-    var tries = 0;
-    var t = setInterval(function () {
-      if (apply() || ++tries > 40) clearInterval(t);
-    }, 250);
+    apply();
+    watch();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
