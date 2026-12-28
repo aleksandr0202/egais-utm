@@ -3,7 +3,8 @@
    2) актуальный статус заказа после возврата из банка — запрос shopOrderById,
       «Ожидает оплаты» больше не залипает;
    3) кнопка в админ-панели «Магазин — доступ»: выключает магазин у клиентов,
-      у них — экран «Идут технические работы» с анимированной сценой.
+      у них — экран «Идут технические работы» с новой 3D-сценой
+      «Кот-кладовщик и башня коробок» (v2 — яркая, объёмная, смешная).
    Подключается из last-order.js после shop-client.js. */
 (function () {
   'use strict';
@@ -101,28 +102,35 @@
       '#cartModal .shop-hint{padding:8px 4px!important;font-size:12.5px}',
 
       /* --- Экран «технические работы» --- */
-      '#shopWorks{display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px 110px;text-align:center;color:#e6edf5}',
+      '#shopWorks{display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px 14px 110px;text-align:center;color:#e6edf5}',
       '#screen-shop.shop-closed-on #shopWorks{display:flex}',
       '#screen-shop.shop-closed-on .shop-grid,#screen-shop.shop-closed-on .shop-top{display:none!important}',
-      '.sw-svg{width:min(320px,86vw);height:auto;display:block;margin:0 auto 14px;filter:drop-shadow(0 10px 22px rgba(0,0,0,.5))}',
-      '.sw-title{font-size:19px;font-weight:800;color:#f1f5f9;margin:0 0 6px;letter-spacing:.2px}',
-      '.sw-sub{font-size:13.5px;color:#94a8bf;margin:0 0 16px;line-height:1.45}',
-      '.sw-retry{min-height:44px;padding:0 22px;border-radius:12px;border:1px solid #4f86c6;background:linear-gradient(160deg,#2f7fd6 0%,#14508f 100%);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.25)}',
+      '.sw-svg{width:min(340px,90vw);height:auto;display:block;margin:0 auto 10px;filter:drop-shadow(0 16px 30px rgba(0,0,0,.55))}',
+      '.sw-title{font-size:20px;font-weight:900;letter-spacing:.3px;margin:0 0 6px;color:#f4f8ff;text-shadow:0 2px 14px rgba(80,160,255,.45)}',
+      '.sw-sub{font-size:13.5px;color:#9fb6d0;margin:0 0 16px;line-height:1.45}',
+      '.sw-retry{min-height:44px;padding:0 22px;border-radius:12px;border:1px solid #4f86c6;background:linear-gradient(160deg,#3f93ea 0%,#14508f 100%);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 3px 6px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.28)}',
       '.sw-retry:active{transform:translateY(1px) scale(.98)}',
 
-      /* Анимация сцены */
-      '@keyframes swSway{0%,100%{transform:rotate(-1.1deg)}50%{transform:rotate(1.1deg)}}',
-      '.sw-human{transform-origin:104px 158px;animation:swSway 2.4s ease-in-out infinite}',
-      '@keyframes swPee{0%{stroke-dashoffset:22}100%{stroke-dashoffset:0}}',
-      '.sw-pee{stroke-dasharray:6 5;animation:swPee .55s linear infinite}',
-      '@keyframes swBub{0%{transform:translateY(0);opacity:.9}100%{transform:translateY(-18px);opacity:0}}',
-      '.sw-bub{animation:swBub 1.8s ease-out infinite}',
-      '.sw-bub2{animation-delay:.6s}',
-      '.sw-bub3{animation-delay:1.15s}',
-      '@keyframes swBlink{0%,100%{opacity:.25}50%{opacity:1}}',
-      '.sw-lamp{animation:swBlink 1.6s ease-in-out infinite}',
-      '.sw-lamp2{animation-delay:.8s}',
-      '@media (prefers-reduced-motion: reduce){.sw-human,.sw-pee,.sw-bub,.sw-lamp{animation:none}}'
+      /* --- Анимации 3D-сцены --- */
+      '@keyframes swStack{0%,100%{transform:rotate(-3.2deg)}50%{transform:rotate(3.2deg)}}',
+      '.sw-stack{transform-origin:200px 62px;animation:swStack 2.4s ease-in-out infinite}',
+      '@keyframes swCat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.5px)}}',
+      '.sw-cat{animation:swCat 1.9s ease-in-out infinite}',
+      '@keyframes swHop{0%,100%{transform:translateY(0) rotate(-6deg)}45%{transform:translateY(-16px) rotate(9deg)}}',
+      '.sw-box{transform-origin:281px 162px;animation:swHop 1.5s cubic-bezier(.4,0,.4,1) infinite}',
+      '@keyframes swTwinkle{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:1;transform:scale(1.2)}}',
+      '.sw-star{transform-origin:center;animation:swTwinkle 1.6s ease-in-out infinite}',
+      '.sw-star2{animation-delay:.45s}',
+      '.sw-star3{animation-delay:.9s}',
+      '@keyframes swTail{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(11deg)}}',
+      '.sw-tail{transform-origin:168px 140px;animation:swTail 1.4s ease-in-out infinite}',
+      '@keyframes swLamp{0%,100%{opacity:.25}50%{opacity:1}}',
+      '.sw-lamp{animation:swLamp 1.4s ease-in-out infinite}',
+      '.sw-lamp2{animation-delay:.5s}',
+      '.sw-lamp3{animation-delay:.9s}',
+      '@keyframes swGlowPulse{0%,100%{opacity:.4}50%{opacity:.95}}',
+      '.sw-glow{animation:swGlowPulse 2.6s ease-in-out infinite}',
+      '@media (prefers-reduced-motion: reduce){.sw-stack,.sw-cat,.sw-box,.sw-star,.sw-tail,.sw-lamp,.sw-glow{animation:none}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -225,6 +233,119 @@
     });
   }
 
+  /* ---------------- Экран технических работ: сцена «Кот-кладовщик» ---------------- */
+  function worksScene() {
+    return '' +
+'<svg class="sw-svg" viewBox="0 0 320 200" fill="none" aria-hidden="true">' +
+  '<defs>' +
+    '<linearGradient id="swBg" x1="0" y1="0" x2="0" y2="200" gradientUnits="userSpaceOnUse">' +
+      '<stop stop-color="#1a2b45"/><stop offset="1" stop-color="#0c1320"/>' +
+    '</linearGradient>' +
+    '<radialGradient id="swSpot" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(160 70) rotate(90) scale(120 150)">' +
+      '<stop stop-color="#4aa3ff" stop-opacity=".55"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0"/>' +
+    '</radialGradient>' +
+    '<linearGradient id="swFloor" x1="0" y1="146" x2="0" y2="200" gradientUnits="userSpaceOnUse">' +
+      '<stop stop-color="#26374f"/><stop offset="1" stop-color="#121b2a"/>' +
+    '</linearGradient>' +
+    '<linearGradient id="swBoxA" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop stop-color="#ffd24a"/><stop offset="1" stop-color="#e07a12"/>' +
+    '</linearGradient>' +
+    '<linearGradient id="swBoxB" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop stop-color="#8fdcff"/><stop offset="1" stop-color="#2a72c9"/>' +
+    '</linearGradient>' +
+    '<linearGradient id="swBoxC" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop stop-color="#b6f07a"/><stop offset="1" stop-color="#3f9a2e"/>' +
+    '</linearGradient>' +
+    '<linearGradient id="swCat" x1="0" y1="90" x2="0" y2="170" gradientUnits="userSpaceOnUse">' +
+      '<stop stop-color="#ffb866"/><stop offset="1" stop-color="#d96a1a"/>' +
+    '</linearGradient>' +
+    '<linearGradient id="swHelm" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop stop-color="#fff36b"/><stop offset="1" stop-color="#e09a00"/>' +
+    '</linearGradient>' +
+    '<radialGradient id="swEye" cx=".35" cy=".3" r=".8">' +
+      '<stop stop-color="#ffffff"/><stop offset="1" stop-color="#cfe6ff"/>' +
+    '</radialGradient>' +
+  '</defs>' +
+
+  /* фон, свет, плитка, пол */
+  '<rect width="320" height="200" rx="18" fill="url(#swBg)"/>' +
+  '<rect width="320" height="200" rx="18" fill="url(#swSpot)"/>' +
+  '<g stroke="#2a3c58" stroke-width="1.1" opacity=".5">' +
+    '<path d="M0 46h320M0 92h320"/>' +
+    '<path d="M64 0v92M128 0v92M192 0v92M256 0v92"/>' +
+  '</g>' +
+  '<path d="M0 146h320v36a18 18 0 0 1-18 18H18A18 18 0 0 1 0 182z" fill="url(#swFloor)"/>' +
+  '<path d="M0 146h320" stroke="#3d5578" stroke-width="2"/>' +
+
+  /* серверная стойка на заднем плане */
+  '<g opacity=".95">' +
+    '<rect x="14" y="66" width="44" height="80" rx="8" fill="#1b3a61"/>' +
+    '<rect x="20" y="73" width="32" height="13" rx="4" fill="#2c5f9b"/>' +
+    '<rect x="20" y="91" width="32" height="13" rx="4" fill="#2c5f9b"/>' +
+    '<rect x="20" y="109" width="32" height="13" rx="4" fill="#2c5f9b"/>' +
+    '<circle class="sw-lamp" cx="26" cy="79" r="2.4" fill="#63f0a0"/>' +
+    '<circle class="sw-lamp sw-lamp2" cx="26" cy="97" r="2.4" fill="#ffd24a"/>' +
+    '<circle class="sw-lamp sw-lamp3" cx="26" cy="115" r="2.4" fill="#63f0a0"/>' +
+  '</g>' +
+
+  /* облачко-реплика */
+  '<g class="sw-cat">' +
+    '<path d="M8 30c0-9 8-15 17-15 6-6 17-6 24-1 9-4 19 2 19 10 6 1 10 6 10 11 0 7-6 11-14 11H22c-8 0-14-6-14-16z" fill="#ffffff" fill-opacity=".95"/>' +
+    '<text x="52" y="38" font-size="10" font-weight="700" text-anchor="middle" fill="#1c3a5e" font-family="Arial, sans-serif">Куда всё влезает?!</text>' +
+  '</g>' +
+
+  /* стопка коробок над котом (качается) */
+  '<g class="sw-stack">' +
+    '<rect x="150" y="30" width="100" height="34" rx="6" fill="url(#swBoxB)"/>' +
+    '<path d="M150 47h100" stroke="#ffffff" stroke-opacity=".22" stroke-width="2"/>' +
+    '<rect x="163" y="8" width="74" height="24" rx="5" fill="url(#swBoxA)"/>' +
+    '<path d="M200 8v24" stroke="#ffffff" stroke-opacity=".25" stroke-width="2"/>' +
+    '<text x="200" y="25" font-size="9" font-weight="800" text-anchor="middle" fill="#3a2600" font-family="Arial, sans-serif">ТОВАРЫ</text>' +
+  '</g>' +
+
+  /* кот-кладовщик */
+  '<g class="sw-cat">' +
+    '<ellipse cx="200" cy="176" rx="46" ry="8" fill="#000000" opacity=".35"/>' +
+    '<path class="sw-tail" d="M168 140c-18-4-26 6-22 18 3 8 12 8 16 2" stroke="#e08a34" stroke-width="7" stroke-linecap="round" fill="none"/>' +
+    '<ellipse cx="200" cy="132" rx="38" ry="30" fill="url(#swCat)"/>' +
+    '<ellipse cx="200" cy="140" rx="20" ry="16" fill="#ffe3c2" opacity=".55"/>' +
+    '<rect x="178" y="152" width="16" height="18" rx="8" fill="#e08a34"/>' +
+    '<rect x="206" y="152" width="16" height="18" rx="8" fill="#e08a34"/>' +
+    '<path d="M172 122c-6-16 2-32 14-40" stroke="#e08a34" stroke-width="10" stroke-linecap="round" fill="none"/>' +
+    '<path d="M228 122c6-16-2-32-14-40" stroke="#e08a34" stroke-width="10" stroke-linecap="round" fill="none"/>' +
+    '<circle cx="200" cy="96" r="26" fill="url(#swCat)"/>' +
+    '<path d="M180 78l-6-18 18 8z" fill="#e08a34"/>' +
+    '<path d="M220 78l6-18-18 8z" fill="#e08a34"/>' +
+    '<circle cx="190" cy="94" r="5.6" fill="url(#swEye)"/>' +
+    '<circle cx="210" cy="94" r="5.6" fill="url(#swEye)"/>' +
+    '<circle cx="191" cy="95" r="2.6" fill="#1e2a38"/>' +
+    '<circle cx="211" cy="95" r="2.6" fill="#1e2a38"/>' +
+    '<path d="M200 101l4 4-8 0z" fill="#c95a3a"/>' +
+    '<path d="M200 105c0 3-4 5-7 4M200 105c0 3 4 5 7 4" stroke="#8a4a1e" stroke-width="1.4" stroke-linecap="round" fill="none"/>' +
+    '<path d="M176 98h12M176 104h11M224 98h-12M224 104h-11" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" opacity=".75"/>' +
+    '<path d="M172 82c0-16 12-28 28-28s28 12 28 28z" fill="url(#swHelm)"/>' +
+    '<rect x="164" y="80" width="72" height="8" rx="4" fill="#f0b400"/>' +
+    '<path d="M200 56v26" stroke="#ffffff" stroke-opacity=".35" stroke-width="3"/>' +
+  '</g>' +
+
+  /* выпавшая коробка прыгает */
+  '<g class="sw-box">' +
+    '<rect x="258" y="132" width="46" height="30" rx="5" fill="url(#swBoxC)"/>' +
+    '<path d="M258 146h46" stroke="#ffffff" stroke-opacity=".25" stroke-width="2"/>' +
+    '<path d="M281 132v30" stroke="#ffffff" stroke-opacity=".2" stroke-width="2"/>' +
+  '</g>' +
+
+  /* звёздочки и искры */
+  '<g class="sw-star"><path d="M292 58l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffe066"/></g>' +
+  '<g class="sw-star sw-star2"><circle cx="146" cy="18" r="3" fill="#7fd0ff"/></g>' +
+  '<g class="sw-star sw-star3"><circle cx="286" cy="96" r="2.6" fill="#ff9ad2"/></g>' +
+  '<g class="sw-star sw-star2"><circle cx="134" cy="118" r="2.4" fill="#b6f07a"/></g>' +
+
+  /* неоновая подсветка под коробками */
+  '<ellipse class="sw-glow" cx="200" cy="66" rx="74" ry="16" fill="#4aa3ff" opacity=".5"/>' +
+'</svg>';
+  }
+
   /* ---------------- Экран технических работ ---------------- */
   function buildWorks() {
     if ($('shopWorks')) return;
@@ -234,51 +355,9 @@
     var box = document.createElement('div');
     box.id = 'shopWorks';
     box.innerHTML = '' +
-      '<svg class="sw-svg" viewBox="0 0 300 190" fill="none" aria-hidden="true">' +
-        '<defs>' +
-          '<linearGradient id="swBg" x1="0" y1="0" x2="0" y2="190" gradientUnits="userSpaceOnUse">' +
-            '<stop stop-color="#243040"/><stop offset="1" stop-color="#151b23"/>' +
-          '</linearGradient>' +
-          '<linearGradient id="swPorc" x1="0" y1="96" x2="0" y2="160" gradientUnits="userSpaceOnUse">' +
-            '<stop stop-color="#ffffff"/><stop offset="1" stop-color="#cfdbe8"/>' +
-          '</linearGradient>' +
-        '</defs>' +
-        '<rect x="0" y="0" width="300" height="190" rx="18" fill="url(#swBg)"/>' +
-        /* плитка на стене */
-        '<g stroke="#2c3a4c" stroke-width="1.5" opacity=".7">' +
-          '<path d="M0 40h300M0 82h300M0 124h300"/><path d="M50 0v124M100 0v124M150 0v124M200 0v124M250 0v124"/>' +
-        '</g>' +
-        '<rect x="0" y="124" width="300" height="66" fill="#1a2230"/>' +
-        /* лампочки */
-        '<circle class="sw-lamp" cx="28" cy="20" r="4" fill="#ffcf5c"/>' +
-        '<circle class="sw-lamp sw-lamp2" cx="46" cy="20" r="4" fill="#5cf08a"/>' +
-        /* унитаз */
-        '<g>' +
-          '<rect x="196" y="96" width="46" height="26" rx="8" fill="url(#swPorc)"/>' +
-          '<rect x="196" y="88" width="46" height="12" rx="5" fill="#eef5fb"/>' +
-          '<path d="M182 128h78q10 0 10 12t-12 14h-64q-12-2-12-14z" fill="url(#swPorc)"/>' +
-          '<path d="M190 154h62v8q0 6-6 6h-50q-6 0-6-6z" fill="#b9c8d8"/>' +
-        '</g>' +
-        /* человечек */
-        '<g class="sw-human">' +
-          '<rect x="92" y="118" width="12" height="36" rx="6" fill="#2f5f9e"/>' +
-          '<rect x="108" y="118" width="12" height="36" rx="6" fill="#2f5f9e"/>' +
-          '<rect x="88" y="150" width="18" height="8" rx="4" fill="#1d2b3d"/>' +
-          '<rect x="106" y="150" width="18" height="8" rx="4" fill="#1d2b3d"/>' +
-          '<path d="M86 80q16-8 32 0l6 42q-22 7-44 0z" fill="#3d8adf"/>' +
-          '<path d="M114 92q16 2 26-6" stroke="#f0c39a" stroke-width="8" stroke-linecap="round"/>' +
-          '<circle cx="102" cy="64" r="15" fill="#f0c39a"/>' +
-          '<path d="M87 60q15-14 30 0-15-6-30 0z" fill="#3a2a1e"/>' +
-          '<circle cx="108" cy="66" r="1.8" fill="#2a2118"/>' +
-        '</g>' +
-        /* струйка и пузырьки */
-        '<path class="sw-pee" d="M140 96q14 6 22 12" stroke="#ffd54a" stroke-width="4" stroke-linecap="round"/>' +
-        '<circle class="sw-bub" cx="172" cy="124" r="3.2" fill="#bfe3ff" opacity=".8"/>' +
-        '<circle class="sw-bub sw-bub2" cx="184" cy="118" r="2.4" fill="#d9efff" opacity=".7"/>' +
-        '<circle class="sw-bub sw-bub3" cx="164" cy="116" r="2" fill="#bfe3ff" opacity=".6"/>' +
-      '</svg>' +
+      worksScene() +
       '<div class="sw-title">Идут технические работы</div>' +
-      '<div class="sw-sub">Магазин наполняется — загляните чуть позже</div>' +
+      '<div class="sw-sub">Магазин наполняется — кот-кладовщик уже тащит коробки,<br>загляните чуть позже</div>' +
       '<button type="button" class="sw-retry" id="swRetry">Проверить снова</button>';
 
     shop.appendChild(box);
