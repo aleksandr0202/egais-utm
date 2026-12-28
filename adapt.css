@@ -1,0 +1,92 @@
+/* ЕГАИС Cloud — адаптив под телефон, планшет и компьютер.
+   Подключается скриптом adapt.js. Магазин (body.shop-open) не ломается:
+   у его правил в shop.css специфичность выше, а тут — свои отдельные строки. */
+
+/* ---------- Планшет (портрет и ландшафт) ---------- */
+@media (min-width: 700px) {
+  .container { max-width: 900px; padding: 20px 24px; }
+  .header-inner {
+    max-width: 900px;
+    gap: 14px;
+    padding: 16px 24px;
+    padding-top: calc(16px + env(safe-area-inset-top));
+  }
+  .header-title { font-size: 19px; }
+  .header-link { font-size: 12.5px; }
+  .logo { width: 46px; height: 46px; }
+  .menu-btn { width: 46px; height: 46px; }
+  .hero { padding: 30px 24px 26px; }
+  .hero-icon { width: 64px; height: 64px; }
+  .hero-title { font-size: 23px; }
+  .hero-text { font-size: 15.5px; }
+  .features { gap: 14px; }
+  .feature { padding: 16px; }
+  .feature-title { font-size: 15px; }
+  .feature-text { font-size: 13px; }
+  .modal { padding: 26px; }
+  .modal-card { max-width: 560px; }
+  .drawer-panel { width: min(360px, 46vw); }
+  .drawer-item, .drawer-toggle { min-height: 56px; font-size: 15.5px; }
+  .app-footer { font-size: 13px; }
+}
+
+/* ---------- Компьютер ---------- */
+@media (min-width: 1100px) {
+  body { font-size: 16px; }
+  .container { max-width: 1040px; padding: 26px 32px; }
+  .header-inner {
+    max-width: 1040px;
+    padding: 18px 32px;
+    padding-top: calc(18px + env(safe-area-inset-top));
+  }
+  .header-title { font-size: 20px; }
+  .hero { padding: 34px 28px 30px; }
+  .hero-title { font-size: 26px; }
+  .hero-text { font-size: 16px; }
+  .features { gap: 16px; }
+  .feature { padding: 18px; }
+  .card { padding: 22px; }
+  .modal-card { max-width: 600px; }
+  .drawer-panel { width: 380px; }
+  .admin-summary { padding: 18px; }
+}
+
+/* ---------- Большие мониторы: не растягиваем на всю ширину ---------- */
+@media (min-width: 1500px) {
+  .container, .header-inner { max-width: 1120px; }
+}
+
+/* ---------- Низкие ландшафтные окна (телефон/планшет боком) ---------- */
+@media (max-height: 560px) and (orientation: landscape) {
+  .modal { align-items: flex-start; padding: 10px 12px; }
+  .modal-card { max-height: calc(100dvh - 20px); }
+  .modal-head { padding: 10px 14px 9px; }
+  .modal-body { padding: 10px 14px; }
+  .hero { padding: 20px 18px 18px; }
+  .hero-icon { width: 48px; height: 48px; margin-bottom: 8px; }
+  .app-footer { padding: 12px 16px; }
+  .drawer-panel { top: 6px; bottom: 6px; }
+  .drawer-item, .drawer-toggle { min-height: 46px; padding: 10px 14px; }
+}
+
+/* ---------- Узкие телефоны ---------- */
+@media (max-width: 360px) {
+  .container { padding: 12px; }
+  .card { padding: 14px; }
+  .hero-title { font-size: 19px; }
+  .modal { padding: 8px; }
+  .modal-card { border-radius: 14px; }
+}
+
+/* ---------- Магазин: на планшете и компьютере карточки крупнее ---------- */
+@media (min-width: 760px) {
+  body.shop-open .shop-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  body.shop-open .shop-bar { margin: 0 16px 14px; }
+  body.shop-open .shop-top { margin: 0 16px 14px; }
+}
+
+@media (min-width: 1100px) {
+  body.shop-open .shop-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  body.shop-open .shop-name { font-size: 14px; }
+  body.shop-open .shop-price { font-size: 18px; }
+}
