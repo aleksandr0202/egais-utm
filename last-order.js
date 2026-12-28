@@ -13,7 +13,7 @@
   var CACHE_KEY   = 'egais_orders';
   var OUTBOX_KEY  = 'egais_outbox';
   var CURRENT_KEY = 'egais_current_order';
-  var ASSET_VER   = '6';   /* версия ассетов: сбрасывает кэш браузера */
+  var ASSET_VER   = '7';   /* версия ассетов: сбрасывает кэш браузера */
 
   function readJson(key, def) {
     try {
