@@ -2,14 +2,14 @@
    Во весь экран: тёмно-синий фон со световым вихрем, 3D-сцена —
    кружка пива, герб ЕГАИС, Рутокен и бутылка вина вращаются и парят,
    надпись «Облачная Автоматизация ЕГАИС» покачивается вверх-вниз.
-   Через ~2.8 с заставка плавно исчезает; клик — пропустить. */
+   Через 3 с заставка плавно исчезает; клик — пропустить. */
 (function () {
   'use strict';
 
   if (window.__egaisSplashDone) return;
   window.__egaisSplashDone = true;
 
-  var DURATION = 2800;
+  var DURATION = 3000;
 
   function reducedMotion() {
     try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -50,7 +50,7 @@
     '@keyframes spBob{0%,100%{transform:translateY(0) rotateX(0)}50%{transform:translateY(-14px) rotateX(10deg)}}',
     '.sp-sub{position:relative;z-index:2;font-size:clamp(10px,1.7vw,14px);letter-spacing:2.4px;text-transform:uppercase;color:#8fb6dd;opacity:.85}',
     '.sp-bar{position:relative;z-index:2;width:min(52vw,260px);height:4px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}',
-    '.sp-bar i{display:block;height:100%;width:28%;border-radius:99px;background:linear-gradient(90deg,#4fb4ff,#ffd24a);animation:spLoad 2.8s cubic-bezier(.3,.7,.4,1) forwards}',
+    '.sp-bar i{display:block;height:100%;width:28%;border-radius:99px;background:linear-gradient(90deg,#4fb4ff,#ffd24a);animation:spLoad 3s cubic-bezier(.3,.7,.4,1) forwards}',
     '@keyframes spLoad{0%{width:12%}60%{width:74%}100%{width:100%}}',
     '@media (max-width:480px){.sp-scene{height:38vh}.sp-obj{filter:drop-shadow(0 10px 16px rgba(0,0,0,.5))}}',
     '@media (prefers-reduced-motion:reduce){.sp-word,.sp-fl,.sp-rot,.sp-part,.sp::before,.sp-bar i{animation:none}.sp-rot{transform:none}}'
