@@ -6,14 +6,15 @@
    shop.js (магазин), shop-photo.js (картинка товара файлом),
    shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Магазин),
    shop-client.js (личный кабинет клиента: регистрация имя + телефон),
-   shop-fix.js (компактная корзина, статус заказа по номеру) и admin-order.js (порядок в админке). */
+   shop-fix.js (компактная корзина, статус заказа по номеру),
+   admin-order.js (порядок в админке) и adapt.js (адаптив под телефон/планшет/компьютер). */
 (function () {
   'use strict';
 
   var CACHE_KEY   = 'egais_orders';
   var OUTBOX_KEY  = 'egais_outbox';
   var CURRENT_KEY = 'egais_current_order';
-  var ASSET_VER   = '7';   /* версия ассетов: сбрасывает кэш браузера */
+  var ASSET_VER   = '8';   /* версия ассетов: сбрасывает кэш браузера */
 
   function readJson(key, def) {
     try {
@@ -282,6 +283,7 @@
   }
 
   function loadShop() {
+    loadScript('adaptScript', 'adapt.js?v=' + ASSET_VER);
     loadScript('home3dScript', 'home3d.js?v=' + ASSET_VER);
     loadScript('menu3dScript', 'menu3d.js?v=' + ASSET_VER);
     loadScript('shopScript', 'shop.js?v=' + ASSET_VER);
