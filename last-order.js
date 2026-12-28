@@ -5,15 +5,15 @@
    Также подключает shop.js (магазин), shop-photo.js (картинка товара файлом),
    shop-tabbar.js (нижняя панель магазина: Поиск · Заказы · Корзина · Магазин),
    shop-client.js (личный кабинет клиента: регистрация имя + телефон),
-   shop-fix.js (компактная корзина, статус заказа по номеру, тех. работы)
-   и admin-order.js (порядок в админке). */
+   shop-fix.js?v=3 (компактная корзина, статус заказа по номеру, тех. работы —
+   новая 3D-сцена «Кот-кладовщик») и admin-order.js (порядок в админке). */
 (function () {
   'use strict';
 
   var CACHE_KEY   = 'egais_orders';
   var OUTBOX_KEY  = 'egais_outbox';
   var CURRENT_KEY = 'egais_current_order';
-  var ASSET_VER   = '2';   /* версия ассетов: сбрасывает кэш браузера */
+  var ASSET_VER   = '3';   /* версия ассетов: сбрасывает кэш браузера */
 
   function readJson(key, def) {
     try {
@@ -282,12 +282,12 @@
   }
 
   function loadShop() {
-    loadScript('shopScript', 'shop.js');
-    loadScript('shopPhotoScript', 'shop-photo.js');
-    loadScript('shopTabbarScript', 'shop-tabbar.js');
-    loadScript('shopClientScript', 'shop-client.js');
-    loadScript('shopFixScript', 'shop-fix.js');
-    loadScript('adminOrderScript', 'admin-order.js');
+    loadScript('shopScript', 'shop.js?v=' + ASSET_VER);
+    loadScript('shopPhotoScript', 'shop-photo.js?v=' + ASSET_VER);
+    loadScript('shopTabbarScript', 'shop-tabbar.js?v=' + ASSET_VER);
+    loadScript('shopClientScript', 'shop-client.js?v=' + ASSET_VER);
+    loadScript('shopFixScript', 'shop-fix.js?v=' + ASSET_VER);
+    loadScript('adminOrderScript', 'admin-order.js?v=' + ASSET_VER);
   }
 
   function start() {
