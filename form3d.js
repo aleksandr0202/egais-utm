@@ -1,11 +1,18 @@
 /* ЕГАИС Cloud — 3D-оформление экрана «Приём накладных» (форма заявки, #screen-form).
    Ничего в логике не меняет: вставляет <style> с объёмной карточкой, полем
-   выбора адреса, кнопками и списком адресов. Подключается из adapt.js. */
+   выбора адреса, кнопками и списком адресов. Подключается из adapt.js.
+
+   ИСПРАВЛЕНО: выпадающий список адресов перекрывался кнопками «Отправить заявку»
+   и «Отмена». Причина — правило «#screen-form .dd { z-index: 2 }» создавало
+   отдельный контекст наложения, и список (z-index 1200 внутри .dd) не мог
+   подняться выше кнопок (.btn тоже имели z-index: 2 и шли позже в DOM).
+   Теперь у .dd нет своего z-index, у открытого .dd — 1200 (как в style.css),
+   кнопки — z-index: 1, а сам список жёстко позиционируется поверх. */
 (function () {
   'use strict';
 
   if (document.getElementById('form3dStyle')) return;
-  window.__form3d = { ver: '1', appliedAt: null };
+  window.__form3d = { ver: '2', appliedAt: null };
 
   var css = [
     /* ---------- Экран формы: сцена ---------- */
@@ -62,8 +69,11 @@
     '  text-transform: uppercase; color: #5b7692; text-shadow: 0 1px 0 #ffffff;',
     '}',
 
-    /* ---------- Поле выбора адреса (3D) ---------- */
-    '#screen-form .dd { position: relative; z-index: 2; }',
+    /* ---------- Поле выбора адреса (3D) ----------
+       z-index у .dd НЕ задаём: иначе создаётся контекст наложения и список
+       не поднимается над кнопками. Открытый .dd поднимает style.css (.dd.is-open). */
+    '#screen-form .dd { position: relative; }',
+    '#screen-form .dd.is-open { z-index: 1200; }',
     '#screen-form .dd-field {',
     '  position: relative; min-height: 54px; border-radius: 15px; padding: 0 44px 0 16px;',
     '  border: 1px solid #c8d9ec;',
@@ -95,11 +105,12 @@
 
     /* ---------- Выпадающий список ---------- */
     '#screen-form .dd-list {',
-    '  margin-top: 8px; border-radius: 16px; padding: 6px; overflow: hidden;',
+    '  position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 1200; margin-top: 0;',
+    '  border-radius: 16px; padding: 6px;',
     '  border: 1px solid #cfdeee;',
     '  background: linear-gradient(180deg, #ffffff 0%, #f6faff 100%);',
     '  box-shadow: 0 2px 4px rgba(16,42,76,.10), 0 14px 28px rgba(16,42,76,.20), inset 0 1px 0 #ffffff;',
-    '  max-height: 320px; overflow-y: auto;',
+    '  max-height: 320px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;',
     '  transform-origin: 50% 0;',
     '  animation: f3dList .18s ease both;',
     '}',
@@ -124,7 +135,7 @@
     '}',
 
     /* ---------- Ручной ввод ---------- */
-    '#screen-form .manual-wrap { margin-top: 10px; position: relative; z-index: 2; }',
+    '#screen-form .manual-wrap { margin-top: 10px; position: relative; z-index: 1; }',
     '#screen-form textarea.field {',
     '  border-radius: 15px; border: 1px solid #c8d9ec; min-height: 92px; padding: 13px 14px;',
     '  background: linear-gradient(180deg, #f3f8ff 0%, #ffffff 60%, #eef4fd 100%);',
@@ -137,11 +148,11 @@
     '  box-shadow: inset 0 2px 4px rgba(16,42,76,.12), 0 0 0 3px rgba(42,122,203,.22), 0 6px 16px rgba(16,42,76,.16);',
     '}',
     '#screen-form .field-hint {',
-    '  margin: 12px 0 4px; font-size: 12.5px; line-height: 1.4; color: #7b8ea3; position: relative; z-index: 2;',
+    '  margin: 12px 0 4px; font-size: 12.5px; line-height: 1.4; color: #7b8ea3; position: relative; z-index: 1;',
     '}',
 
-    /* ---------- Кнопки ---------- */
-    '#screen-form .btn { position: relative; z-index: 2; }',
+    /* ---------- Кнопки (ниже списка адресов) ---------- */
+    '#screen-form .btn { position: relative; z-index: 1; }',
     '#screen-form #btnSubmit {',
     '  min-height: 50px; margin-top: 14px; border-radius: 14px; font-size: 15px; font-weight: 800; letter-spacing: .2px;',
     '  color: #ffffff; border: 1px solid #0b3f76;',
