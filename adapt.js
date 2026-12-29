@@ -13,8 +13,7 @@
       document.head.appendChild(l);
     }
 
-    /* 3D-оформление формы заявки (экран #screen-form).
-       v=13 — список адресов больше не перекрывается кнопками. */
+    /* 3D-оформление формы заявки (экран #screen-form). */
     if (!document.getElementById('form3dScript')) {
       var s = document.createElement('script');
       s.id = 'form3dScript';
@@ -23,19 +22,18 @@
       document.head.appendChild(s);
     }
 
-    /* Корзина магазина в стиле Wildberries (карточки товара: фото, цена,
-       старая цена, дата, количество − / +, «Купить»).
-       v=4 — компактная сетка: ничего не вылезает за пределы окна на телефоне. */
+    /* Корзина магазина в стиле Wildberries.
+       v=5 — «+» без дёрганья окна, «Купить» в корзине ведёт к оплате,
+       зелёная «В корзине ✓» в магазине (повторный клик открывает корзину). */
     if (!document.getElementById('cartWbScript')) {
       var c = document.createElement('script');
       c.id = 'cartWbScript';
-      c.src = 'cart-wb.js?v=4';
+      c.src = 'cart-wb.js?v=5';
       c.defer = true;
       document.head.appendChild(c);
     }
   }
 
-  /* meta viewport уже есть в index.html; на всякий случай — не дублируем */
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', add);
   } else {
