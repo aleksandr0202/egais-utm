@@ -14,11 +14,12 @@
       document.head.appendChild(l);
     }
 
-    /* 3D-оформление формы заявки (экран #screen-form) */
+    /* 3D-оформление формы заявки (экран #screen-form).
+       v=13 — исправление: список адресов больше не перекрывается кнопками. */
     if (!document.getElementById('form3dScript')) {
       var s = document.createElement('script');
       s.id = 'form3dScript';
-      s.src = 'form3d.js?v=12';
+      s.src = 'form3d.js?v=13';
       s.defer = true;
       document.head.appendChild(s);
     }
