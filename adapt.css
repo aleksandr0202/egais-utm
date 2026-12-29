@@ -90,3 +90,15 @@
   body.shop-open .shop-name { font-size: 14px; }
   body.shop-open .shop-price { font-size: 18px; }
 }
+
+/* ---------- ИСПРАВЛЕНО: выпадающий список адресов в тёмной теме ----------
+   В style.css для body.theme-dark .dd-list оставался белый фон (#ffffff) —
+   светлый список на тёмной карточке. Перекрашиваем. */
+body.theme-dark .dd-field { background: #0f172a; border-color: #334155; color: #f1f5f9; }
+body.theme-dark .dd-list { background: #1e293b; border-color: #334155; box-shadow: 0 18px 40px rgba(0,0,0,.55); }
+body.theme-dark .dd-item { color: #e2e8f0; }
+body.theme-dark .dd-item:hover,
+body.theme-dark .dd-item:focus { background: #293548; color: #fff; }
+body.theme-dark .dd-item.is-selected { background: #2563eb; color: #fff; }
+body.theme-dark .dd-item-manual { border-top-color: #334155; }
+body.theme-dark .field-hint { color: #94a3b8; }
