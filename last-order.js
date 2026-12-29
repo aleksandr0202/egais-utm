@@ -1,14 +1,16 @@
 /* ЕГАИС Cloud — «Моя последняя заявка» + заставка при загрузке + модули сайта.
    Заставка показывается СРАЗУ при загрузке страницы (раньше всего остального)
    и держится 5 секунд — главная под ней не мелькает. Клик — пропустить.
-   Подключается в index.html после script.js. */
+   Подключается в index.html после script.js.
+   v14: добавлена загрузка maint-repair.js (коты-ремонтники в окне тех. работ) —
+        раньше модуль лежал в репозитории, но никто его не подключал. */
 (function () {
   'use strict';
 
   var CACHE_KEY   = 'egais_orders';
   var OUTBOX_KEY  = 'egais_outbox';
   var CURRENT_KEY = 'egais_current_order';
-  var ASSET_VER   = '13';   /* версия ассетов: сбрасывает кэш браузера */
+  var ASSET_VER   = '14';   /* версия ассетов: сбрасывает кэш браузера */
 
   /* ==================================================================
      ЗАСТАВКА ПРИ ЗАГРУЗКЕ
@@ -463,6 +465,7 @@
     loadScript('adaptScript', 'adapt.js?v=' + ASSET_VER);
     loadScript('home3dScript', 'home3d.js?v=' + ASSET_VER);
     loadScript('menu3dScript', 'menu3d.js?v=' + ASSET_VER);
+    loadScript('maintRepairScript', 'maint-repair.js?v=' + ASSET_VER);
     loadScript('shopScript', 'shop.js?v=' + ASSET_VER);
     loadScript('shopPhotoScript', 'shop-photo.js?v=' + ASSET_VER);
     loadScript('shopTabbarScript', 'shop-tabbar.js?v=' + ASSET_VER);
