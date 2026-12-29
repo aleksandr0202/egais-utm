@@ -5,7 +5,11 @@
    3) кнопка в админ-панели «Магазин — доступ»: выключает магазин у клиентов,
       у них — экран «Идут технические работы» с новой 3D-сценой
       «Кот-кладовщик и башня коробок» (v2 — яркая, объёмная, смешная).
-   Подключается из last-order.js после shop-client.js. */
+   Подключается из last-order.js после shop-client.js.
+
+   ИСПРАВЛЕНО (v3): состояние «магазин выключен» (listProducts) запрашивается
+   один раз, а не каждые 800 мс, пока открыт магазин — раньше это давало
+   постоянный поток POST-запросов в Apps Script и сжигало квоту. */
 (function () {
   'use strict';
   if (window.__shopFixStarted) return;
@@ -20,6 +24,7 @@
   var adminCard = null;
   var closed = false;
   var refreshing = false;
+  var stateLoaded = false;   /* состояние магазина уже спрашивали у сервера */
 
   function $(id) { return document.getElementById(id); }
 
@@ -378,14 +383,28 @@
     renderAdminBtn();
   }
 
+  /**
+   * Спросить у сервера, выключен ли магазин.
+   * force=true — спросить принудительно (кнопка «Проверить снова», админка).
+   * force=false — только если ещё не спрашивали (stateLoaded) — чтобы не
+   * слать POST каждые 800 мс, пока открыт магазин.
+   */
   function loadState(force) {
-    if (!force && typeof closed === 'boolean' && closed) {
+    if (!force) {
+      if (stateLoaded) { applyClosed(); return; }
+    } else if (stateLoaded) {
       applyClosed();
     }
+
+    stateLoaded = true;
+
     apiPost({ action: 'listProducts' }).then(function (res) {
       if (res && typeof res.shopClosed !== 'undefined') {
         closed = !!res.shopClosed;
         applyClosed();
+      } else if (res === null) {
+        /* нет связи — дадим шанс переспросить при следующем заходе */
+        stateLoaded = false;
       }
     });
   }
@@ -458,11 +477,11 @@
     /* корзина открыта/перерисована — подставить миниатюры */
     decorateCart();
 
-    /* магазин открыт — экран тех. работ на месте */
+    /* магазин открыт — экран тех. работ на месте, состояние спрашиваем один раз */
     var shop = $('screen-shop');
     if (shop && shop.classList.contains('is-active')) {
       buildWorks();
-      if (!adminCard) loadState(false);
+      if (!stateLoaded) loadState(false);
     }
 
     /* админка открыта — карточка «Магазин — доступ» */
