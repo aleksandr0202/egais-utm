@@ -24,12 +24,12 @@
     }
 
     /* Корзина магазина в стиле Wildberries (карточки товара: фото, цена,
-       старая цена, дата, «Бесплатный отказ», количество − / +, «Купить»).
-       v=2 — без пустого квадрата на фото и без строки «Розыгрыш». */
+       старая цена, дата, количество − / +, «Купить»).
+       v=3 — убрана строка «Бесплатный отказ», все элементы крупнее. */
     if (!document.getElementById('cartWbScript')) {
       var c = document.createElement('script');
       c.id = 'cartWbScript';
-      c.src = 'cart-wb.js?v=2';
+      c.src = 'cart-wb.js?v=3';
       c.defer = true;
       document.head.appendChild(c);
     }
