@@ -1,7 +1,6 @@
 /* ЕГАИС Cloud — адаптив под телефон, планшет и компьютер.
-   Подключает adapt.css (+ 3D-оформление экрана «Приём накладных» — form3d.js):
-   широкие контейнеры, крупнее карточки на планшете и компьютере, корректная
-   высота модалок в ландшафте. */
+   Подключает adapt.css (+ 3D-оформление экрана «Приём накладных» — form3d.js)
+   и корзину магазина в стиле карточек Wildberries (cart-wb.js). */
 (function () {
   'use strict';
 
@@ -22,6 +21,16 @@
       s.src = 'form3d.js?v=13';
       s.defer = true;
       document.head.appendChild(s);
+    }
+
+    /* Корзина магазина в стиле Wildberries (карточки товара: фото, цена,
+       старая цена, дата, «Бесплатный отказ», количество − / +, «Купить»). */
+    if (!document.getElementById('cartWbScript')) {
+      var c = document.createElement('script');
+      c.id = 'cartWbScript';
+      c.src = 'cart-wb.js?v=1';
+      c.defer = true;
+      document.head.appendChild(c);
     }
   }
 
