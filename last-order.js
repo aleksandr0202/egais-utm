@@ -1,19 +1,17 @@
-/* ЕГАИС Cloud — «Моя последняя заявка» + заставка при загрузке + модули сайта.
-   Заставка показывается СРАЗУ при загрузке страницы (раньше всего остального)
-   и держится 5 секунд — главная под ней не мелькает. Клик — пропустить.
-   Подключается в index.html после script.js.
-   v14: добавлена загрузка maint-repair.js (коты-ремонтники в окне тех. работ) —
-        раньше модуль лежал в репозитории, но никто его не подключал. */
+/* ЕГАИС Cloud — «Моя последняя заявка» + 3D-заставка при загрузке + модули сайта.
+   Заставка показывается СРАЗУ при загрузке страницы и держится 5 секунд.
+   v15: заставка в 3D — объёмные стеклянные бутылки (пиво, вино, шампанское),
+        герб ЕГАИС и Рутокен, вращение с наклоном, блики и тени. */
 (function () {
   'use strict';
 
   var CACHE_KEY   = 'egais_orders';
   var OUTBOX_KEY  = 'egais_outbox';
   var CURRENT_KEY = 'egais_current_order';
-  var ASSET_VER   = '14';   /* версия ассетов: сбрасывает кэш браузера */
+  var ASSET_VER   = '15';   /* версия ассетов: сбрасывает кэш браузера */
 
   /* ==================================================================
-     ЗАСТАВКА ПРИ ЗАГРУЗКЕ
+     ЗАСТАВКА ПРИ ЗАГРУЗКЕ (3D, объёмные бутылки)
      ================================================================== */
   var SPLASH_MS = 5000;
   var splashEl = null;
@@ -32,23 +30,27 @@
     '.sp.sp-hide{opacity:0;pointer-events:none}',
     '.sp::before{content:"";position:absolute;inset:-25%;background:conic-gradient(from 0deg at 50% 50%,rgba(64,160,255,.20),rgba(64,160,255,0) 25%,rgba(255,196,72,.16) 50%,rgba(64,160,255,0) 75%,rgba(64,160,255,.20));animation:spHue 14s linear infinite;filter:blur(34px)}',
     '@keyframes spHue{to{transform:rotate(360deg)}}',
-    '.sp-scene{position:relative;width:min(92vw,760px);height:min(44vh,330px);perspective:900px;transform-style:preserve-3d;z-index:1}',
-    '.sp-obj{position:absolute;transform-style:preserve-3d;will-change:transform;filter:drop-shadow(0 18px 26px rgba(0,0,0,.55))}',
-    '.sp-obj svg{display:block;width:100%;height:auto}',
+    '.sp::after{content:"";position:absolute;left:50%;top:46%;width:min(78vw,520px);height:min(30vh,260px);transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(90,170,255,.28),rgba(90,170,255,0) 70%);filter:blur(8px);pointer-events:none}',
+    '.sp-scene{position:relative;width:min(92vw,760px);height:min(46vh,340px);perspective:1000px;transform-style:preserve-3d;z-index:1}',
+    '.sp-obj{position:absolute;transform-style:preserve-3d;will-change:transform;filter:drop-shadow(0 22px 26px rgba(0,0,0,.62)) drop-shadow(0 0 16px rgba(90,170,255,.18))}',
+    '.sp-obj svg{display:block;width:100%;height:auto;overflow:visible}',
     '.sp-fl{transform-style:preserve-3d;animation:spFloat 3.6s ease-in-out infinite}',
     '.sp-rot{transform-style:preserve-3d;animation:spRot 9s linear infinite}',
     '@keyframes spFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}',
-    '@keyframes spRot{0%{transform:rotateY(0) rotateZ(-4deg)}100%{transform:rotateY(360deg) rotateZ(4deg)}}',
-    '.sp-beer{left:2%;top:8%;width:clamp(66px,11vw,118px)}',
+    '@keyframes spRot{0%{transform:rotateY(0deg) rotateX(5deg) rotateZ(-4deg)}50%{transform:rotateY(180deg) rotateX(5deg) rotateZ(4deg)}100%{transform:rotateY(360deg) rotateX(5deg) rotateZ(-4deg)}}',
+    '.sp-beer{left:1%;top:6%;width:clamp(56px,9.5vw,104px)}',
     '.sp-beer .sp-fl{animation-duration:3.4s}',
     '.sp-beer .sp-rot{animation-duration:8s}',
+    '.sp-champ{left:14%;bottom:0;width:clamp(48px,8vw,88px)}',
+    '.sp-champ .sp-fl{animation-duration:4.4s;animation-delay:.8s}',
+    '.sp-champ .sp-rot{animation-duration:10s;animation-direction:reverse}',
     '.sp-emblem{left:50%;top:50%;width:clamp(104px,17vw,176px);margin:-52px 0 0 -54px}',
     '.sp-emblem .sp-fl{animation-duration:4.2s}',
     '.sp-emblem .sp-rot{animation-duration:12s;animation-direction:reverse}',
     '.sp-token{right:2%;top:4%;width:clamp(72px,12vw,128px)}',
     '.sp-token .sp-fl{animation-duration:3.9s;animation-delay:.6s}',
     '.sp-token .sp-rot{animation-duration:8.6s}',
-    '.sp-wine{right:11%;bottom:0;width:clamp(52px,9vw,96px)}',
+    '.sp-wine{right:11%;bottom:0;width:clamp(50px,8.5vw,92px)}',
     '.sp-wine .sp-fl{animation-duration:4.6s;animation-delay:1.1s}',
     '.sp-wine .sp-rot{animation-duration:11s;animation-direction:reverse}',
     '.sp-part{position:absolute;bottom:-12%;border-radius:50%;background:radial-gradient(circle at 32% 32%,#cfeaff,#3d8fe0);opacity:.55;animation:spRise linear infinite}',
@@ -63,22 +65,99 @@
     '.sp-bar{position:relative;z-index:2;width:min(52vw,260px);height:4px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}',
     '.sp-bar i{display:block;height:100%;width:28%;border-radius:99px;background:linear-gradient(90deg,#4fb4ff,#ffd24a);animation:spLoad 5s cubic-bezier(.3,.7,.4,1) forwards}',
     '@keyframes spLoad{0%{width:12%}60%{width:74%}100%{width:100%}}',
-    '@media (max-width:480px){.sp-scene{height:38vh}.sp-obj{filter:drop-shadow(0 10px 16px rgba(0,0,0,.5))}}',
+    '@media (max-width:480px){.sp-scene{height:38vh}.sp-obj{filter:drop-shadow(0 12px 16px rgba(0,0,0,.55))}}',
     '@media (prefers-reduced-motion:reduce){.sp-word,.sp-fl,.sp-rot,.sp-part,.sp::before,.sp-bar i{animation:none}.sp-rot{transform:none}}'
   ].join('\n');
 
+  /* ---------- объёмная бутылка пива (янтарное стекло) ---------- */
   var SPLASH_BEER = '' +
-    '<svg viewBox="0 0 80 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+    '<svg viewBox="0 0 70 180" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
       '<defs>' +
-        '<linearGradient id="spBeer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd75e"/><stop offset="1" stop-color="#d98100"/></linearGradient>' +
-        '<linearGradient id="spFoam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9f3ff"/></linearGradient>' +
+        '<linearGradient id="spBeerBody" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#2e1603"/><stop offset=".16" stop-color="#7c3f08"/><stop offset=".34" stop-color="#e09a3a"/>' +
+          '<stop offset=".46" stop-color="#ffd985"/><stop offset=".58" stop-color="#d0851f"/><stop offset=".84" stop-color="#6a3406"/><stop offset="1" stop-color="#241003"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="spBeerLabel" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#c9b78b"/><stop offset=".35" stop-color="#fffaf0"/><stop offset=".62" stop-color="#f4ead2"/><stop offset="1" stop-color="#b8a678"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="spCap" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#8a6614"/><stop offset=".45" stop-color="#ffe28a"/><stop offset=".7" stop-color="#d9a92c"/><stop offset="1" stop-color="#7a5a10"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="spGloss" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
       '</defs>' +
-      '<path d="M14 36h46v52a12 12 0 0 1-12 12H26a12 12 0 0 1-12-12z" fill="url(#spBeer)" stroke="#8a4d00" stroke-width="2.5"/>' +
-      '<path d="M60 46h8a10 10 0 0 1 0 20h-8" fill="none" stroke="#8a4d00" stroke-width="4" stroke-linecap="round"/>' +
-      '<path d="M14 36c0-10 10-16 23-16s23 6 23 16" fill="url(#spFoam)" stroke="#c9dcef" stroke-width="2"/>' +
-      '<circle cx="28" cy="30" r="6" fill="#fff"/><circle cx="40" cy="25" r="7" fill="#fff"/><circle cx="52" cy="30" r="6" fill="#fff"/>' +
-      '<rect x="21" y="52" width="32" height="34" rx="4" fill="#fff" opacity=".28"/>' +
-      '<circle cx="28" cy="70" r="2.4" fill="#fff" opacity=".55"/><circle cx="38" cy="60" r="2" fill="#fff" opacity=".5"/><circle cx="45" cy="76" r="2.6" fill="#fff" opacity=".5"/>' +
+      '<ellipse cx="35" cy="176" rx="24" ry="5" fill="#000" opacity=".45"/>' +
+      '<path d="M26 10h18v26c0 7 12 13 12 32v88a10 10 0 0 1-10 10H24a10 10 0 0 1-10-10v-88c0-19 12-25 12-32z" fill="url(#spBeerBody)" stroke="#421c02" stroke-width="1.6"/>' +
+      '<path d="M23 36c2-9 9-13 12-13s10 4 12 13" fill="none" stroke="#ffe0a0" stroke-width="2" opacity=".45"/>' +
+      '<rect x="23" y="52" width="6" height="86" rx="3" fill="#fff" opacity=".38"/>' +
+      '<ellipse cx="26" cy="62" rx="3" ry="9" fill="url(#spGloss)"/>' +
+      '<rect x="26" y="4" width="18" height="10" rx="2.5" fill="url(#spCap)" stroke="#6d4d0e" stroke-width="1.2"/>' +
+      '<path d="M31 4v10M39 4v10" stroke="#8a6614" stroke-width="1" opacity=".6"/>' +
+      '<rect x="14" y="96" width="42" height="34" rx="4" fill="url(#spBeerLabel)" stroke="#9c8a5e" stroke-width="1.2"/>' +
+      '<text x="35" y="114" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="800" fill="#5a3208">ПИВО</text>' +
+      '<text x="35" y="126" text-anchor="middle" font-family="Arial, sans-serif" font-size="7.5" font-weight="700" fill="#8a6a3a">0,5 л</text>' +
+      '<path d="M14 96h42v8H14z" fill="#fff" opacity=".18"/>' +
+      '<path d="M56 100c0 14-1 22-2 28" fill="none" stroke="#000" stroke-width="2" opacity=".25"/>' +
+    '</svg>';
+
+  /* ---------- объёмная бутылка вина (тёмное бордовое стекло) ---------- */
+  var SPLASH_WINE = '' +
+    '<svg viewBox="0 0 70 190" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="spBottle" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#180310"/><stop offset=".16" stop-color="#4d0f28"/><stop offset=".34" stop-color="#9c2a55"/>' +
+          '<stop offset=".47" stop-color="#e2699a"/><stop offset=".6" stop-color="#8a2148"/><stop offset=".85" stop-color="#3d0b20"/><stop offset="1" stop-color="#14020c"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="spWineLabel" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#b9a87c"/><stop offset=".36" stop-color="#fff8e8"/><stop offset=".64" stop-color="#f1e4c6"/><stop offset="1" stop-color="#a8976a"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="spFoil" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#7a5c12"/><stop offset=".42" stop-color="#ffeaa0"/><stop offset=".66" stop-color="#dbb030"/><stop offset="1" stop-color="#6d5010"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="spGlossW" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+      '</defs>' +
+      '<ellipse cx="35" cy="186" rx="24" ry="5" fill="#000" opacity=".45"/>' +
+      '<path d="M27 12h16v24c0 8 13 15 13 36v94a10 10 0 0 1-10 10H24a10 10 0 0 1-10-10V72c0-21 13-28 13-36z" fill="url(#spBottle)" stroke="#2a0512" stroke-width="1.6"/>' +
+      '<path d="M24 36c2-8 8-12 11-12s9 4 11 12" fill="none" stroke="#ffb9d4" stroke-width="2" opacity=".4"/>' +
+      '<rect x="24" y="54" width="5.5" height="92" rx="2.75" fill="#fff" opacity=".42"/>' +
+      '<ellipse cx="26.5" cy="64" rx="3" ry="10" fill="url(#spGlossW)"/>' +
+      '<rect x="26" y="6" width="18" height="14" rx="2.5" fill="url(#spFoil)" stroke="#5e440d" stroke-width="1.2"/>' +
+      '<path d="M31 6v14M39 6v14" stroke="#7a5c12" stroke-width="1" opacity=".55"/>' +
+      '<rect x="13" y="100" width="44" height="38" rx="4" fill="url(#spWineLabel)" stroke="#8f7f56" stroke-width="1.2"/>' +
+      '<text x="35" y="114" text-anchor="middle" font-family="Arial, sans-serif" font-size="7" font-weight="700" fill="#8a7450">СУХОЕ</text>' +
+      '<text x="35" y="128" text-anchor="middle" font-family="Arial, sans-serif" font-size="12.5" font-weight="800" fill="#6b1638">ВИНО</text>' +
+      '<path d="M13 100h44v9H13z" fill="#fff" opacity=".2"/>' +
+      '<path d="M56 106c0 16-1 25-2 32" fill="none" stroke="#000" stroke-width="2" opacity=".25"/>' +
+    '</svg>';
+
+  /* ---------- объёмная бутылка шампанского (зелёное стекло, золотая фольга) ---------- */
+  var SPLASH_CHAMP = '' +
+    '<svg viewBox="0 0 70 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="spChampBody" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#04231b"/><stop offset=".16" stop-color="#0d523f"/><stop offset=".34" stop-color="#2fa886"/>' +
+          '<stop offset=".47" stop-color="#9ff3d6"/><stop offset=".6" stop-color="#279b78"/><stop offset=".85" stop-color="#0a4636"/><stop offset="1" stop-color="#031a14"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="spChampFoil" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#7a5c12"/><stop offset=".4" stop-color="#fff0b0"/><stop offset=".66" stop-color="#dcb234"/><stop offset="1" stop-color="#6a4d0e"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="spChampLabel" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#b7a87e"/><stop offset=".36" stop-color="#fffdf3"/><stop offset=".64" stop-color="#f6eed8"/><stop offset="1" stop-color="#a3956c"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="spGlossC" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+      '</defs>' +
+      '<ellipse cx="35" cy="196" rx="25" ry="5" fill="#000" opacity=".45"/>' +
+      '<path d="M28 14h14v22c0 9 14 17 14 40v104a10 10 0 0 1-10 10H24a10 10 0 0 1-10-10V76c0-23 14-31 14-40z" fill="url(#spChampBody)" stroke="#031f18" stroke-width="1.6"/>' +
+      '<path d="M24 38c2-8 8-12 11-12s9 4 11 12" fill="none" stroke="#c6ffe8" stroke-width="2" opacity=".45"/>' +
+      '<rect x="24" y="58" width="5.5" height="100" rx="2.75" fill="#fff" opacity=".42"/>' +
+      '<ellipse cx="26.5" cy="70" rx="3" ry="11" fill="url(#spGlossC)"/>' +
+      '<rect x="25" y="4" width="20" height="20" rx="3" fill="url(#spChampFoil)" stroke="#5e440d" stroke-width="1.2"/>' +
+      '<path d="M31 4v20M39 4v20" stroke="#7a5c12" stroke-width="1" opacity=".55"/>' +
+      '<path d="M25 24h20" stroke="#5e440d" stroke-width="1.4" opacity=".7"/>' +
+      '<rect x="13" y="108" width="44" height="38" rx="4" fill="url(#spChampLabel)" stroke="#8f7f56" stroke-width="1.2"/>' +
+      '<text x="35" y="122" text-anchor="middle" font-family="Arial, sans-serif" font-size="6.6" font-weight="700" fill="#8a7450">BRUT</text>' +
+      '<text x="35" y="136" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="800" fill="#0d523f">ШАМПАН</text>' +
+      '<path d="M13 108h44v9H13z" fill="#fff" opacity=".2"/>' +
+      '<path d="M56 114c0 17-1 26-2 34" fill="none" stroke="#000" stroke-width="2" opacity=".25"/>' +
     '</svg>';
 
   var SPLASH_SHIELD = '' +
@@ -102,16 +181,6 @@
       '<path d="M50 88v16M42 96h16" stroke="#0a3f78" stroke-width="3" stroke-linecap="round"/>' +
     '</svg>';
 
-  var SPLASH_WINE = '' +
-    '<svg viewBox="0 0 70 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-      '<defs><linearGradient id="spBottle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a0d2a"/><stop offset=".5" stop-color="#6b1638"/><stop offset="1" stop-color="#2a081e"/></linearGradient></defs>' +
-      '<rect x="27" y="4" width="16" height="16" rx="3" fill="#c9a44a"/>' +
-      '<path d="M27 20h16v20c0 6 12 12 12 30v62a8 8 0 0 1-8 8H23a8 8 0 0 1-8-8V70c0-18 12-24 12-30z" fill="url(#spBottle)" stroke="#8f2a52" stroke-width="2"/>' +
-      '<rect x="15" y="78" width="40" height="34" rx="4" fill="#f3e9d2" stroke="#c9a44a" stroke-width="2"/>' +
-      '<text x="35" y="100" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="800" fill="#6b1638">ВИНО</text>' +
-      '<path d="M22 78h10v34H22z" fill="#fff" opacity=".25"/>' +
-    '</svg>';
-
   function splBuild() {
     var el = document.createElement('div');
     el.className = 'sp';
@@ -133,6 +202,7 @@
       parts +
       '<div class="sp-scene">' +
         '<div class="sp-obj sp-beer"><div class="sp-fl"><div class="sp-rot">' + SPLASH_BEER + '</div></div></div>' +
+        '<div class="sp-obj sp-champ"><div class="sp-fl"><div class="sp-rot">' + SPLASH_CHAMP + '</div></div></div>' +
         '<div class="sp-obj sp-emblem"><div class="sp-fl"><div class="sp-rot">' + SPLASH_SHIELD + '</div></div></div>' +
         '<div class="sp-obj sp-token"><div class="sp-fl"><div class="sp-rot">' + SPLASH_TOKEN + '</div></div></div>' +
         '<div class="sp-obj sp-wine"><div class="sp-fl"><div class="sp-rot">' + SPLASH_WINE + '</div></div></div>' +
@@ -148,7 +218,6 @@
     return el;
   }
 
-  /* Заставка показывается сразу, поверх ещё не отрисованной главной */
   function showSplash() {
     if (splashEl || splashDone) return;
     if (!document.body) { document.addEventListener('DOMContentLoaded', showSplash); return; }
@@ -183,7 +252,6 @@
         }, 640);
       }
 
-      /* Модули сайта грузим только после заставки */
       if (typeof loadShop === 'function') loadShop();
     }
 
@@ -479,10 +547,8 @@
     bindCard();
   }
 
-  /* 1) Заставка — сразу, до отрисовки главной */
   showSplash();
 
-  /* 2) Остальное — по готовности DOM */
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start);
   } else {
