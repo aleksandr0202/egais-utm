@@ -10,12 +10,12 @@
       var l = document.createElement('link');
       l.id = 'adaptCss';
       l.rel = 'stylesheet';
-      l.href = 'adapt.css?v=8';
+      l.href = 'adapt.css?v=9';
       document.head.appendChild(l);
     }
 
     /* 3D-оформление формы заявки (экран #screen-form).
-       v=13 — исправление: список адресов больше не перекрывается кнопками. */
+       v=13 — список адресов больше не перекрывается кнопками. */
     if (!document.getElementById('form3dScript')) {
       var s = document.createElement('script');
       s.id = 'form3dScript';
