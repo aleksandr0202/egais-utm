@@ -1,10 +1,12 @@
 /* ЕГАИС Cloud — корзина магазина в стиле карточек Wildberries (тёмная тема, 3D).
-   Отдельный модуль: сам рисует содержимое #cartBody — фото слева, цена градиентом,
-   зачёркнутые старые цены, название, дата доставки, внизу — количество (− / +)
-   и кнопка «Купить». Кнопки используют data-cart-inc / data-cart-dec / data-cart-del —
-   их уже обрабатывает shop.js, поэтому логика корзины не дублируется.
-   v4: исправлено «уезжание» вправо на узком экране — фото и отступы компактнее,
-       кнопка «Купить» с min-width:0 и flex:1, всё внутри рамки модалки.
+   v5: исправлены баги:
+   1) окно больше не «дёргается» при нажатии «+» / «−» — сохраняется позиция прокрутки,
+      перерисовка одна (без двойного прохода shop.js → cart-wb), изменения количества
+      пишутся прямо в localStorage, память shop.js больше не перетирает корзину;
+   2) «Купить» в строке корзины теперь НЕ добавляет товар, а переводит к оплате:
+      плавно прокручивает к блоку оплаты, подсвечивает и фокусирует кнопку «Оплатить»;
+   3) кнопка «Купить» в магазине: первый клик — добавить (зелёная «В корзине ✓»),
+      повторный клик на зелёной — открывает корзину; товар из корзины не исчезает.
    Подключается из adapt.js. */
 (function () {
   'use strict';
@@ -17,6 +19,7 @@
   var selfWrite = false;
   var lastSig = '';
   var observedBody = null;
+  var lastScroll = 0;
 
   function $(id) { return document.getElementById(id); }
 
@@ -63,12 +66,111 @@
     return Array.isArray(c) ? c : [];
   }
 
+  /* Запись корзины + событие для бейджей (шапка магазина, нижняя панель) */
+  function saveCart(cart) {
+    writeJson(CART_KEY, cart);
+    lastSig = '';
+    try { document.dispatchEvent(new CustomEvent('egais-cart-change')); } catch (e) {}
+  }
+
+  function inCart(id) {
+    var cart = readCart();
+    for (var i = 0; i < cart.length; i++) {
+      if (String(cart[i].id) === String(id)) return true;
+    }
+    return false;
+  }
+
+  function qtyChange(id, delta) {
+    var cart = readCart();
+    for (var i = 0; i < cart.length; i++) {
+      if (String(cart[i].id) === String(id)) {
+        var q = (Number(cart[i].qty) || 1) + delta;
+        if (q < 1) cart.splice(i, 1);
+        else cart[i].qty = q;
+        saveCart(cart);
+        render(false);
+        return;
+      }
+    }
+  }
+
+  function qtyRemove(id) {
+    var cart = readCart();
+    for (var i = 0; i < cart.length; i++) {
+      if (String(cart[i].id) === String(id)) { cart.splice(i, 1); break; }
+    }
+    saveCart(cart);
+    render(false);
+  }
+
+  function addFromShop(btn) {
+    var id = btn.getAttribute('data-buy');
+    var cart = readCart();
+    var found = null;
+    for (var i = 0; i < cart.length; i++) {
+      if (String(cart[i].id) === String(id)) { found = cart[i]; break; }
+    }
+
+    if (found) {
+      /* товар уже в корзине — открываем корзину */
+      openCart();
+      return;
+    }
+
+    var p = productById(id) || {};
+    var name = p.name || btn.getAttribute('data-name') || 'Товар';
+    var price = Number(p.price) || 0;
+    var emoji = p.emoji || '🛒';
+
+    var card = btn.closest ? btn.closest('.shop-card') : null;
+    if (card) {
+      var nm = card.querySelector('.shop-name');
+      var pr = card.querySelector('.shop-price');
+      if (nm && nm.textContent) name = nm.textContent.trim();
+      if (pr && pr.textContent) price = Number(String(pr.textContent).replace(/[^\d]/g, '')) || price;
+    }
+
+    cart.push({ id: String(id), name: name, price: price, emoji: emoji, qty: 1 });
+    saveCart(cart);
+
+    btn.textContent = 'В корзине ✓';
+    btn.classList.add('is-added');
+    render(false);
+  }
+
+  function openCart() {
+    var c = $('shopCart');
+    if (c) c.click();
+  }
+
+  /* «Купить» в корзине → перейти к оплате: прокрутить, подсветить и сфокусировать кнопку «Оплатить» */
+  function goPay() {
+    var body = $('cartBody');
+    if (!body) return;
+
+    var wrap = $('cartPayWrap');
+    if (!wrap) { setTimeout(goPay, 250); return; }
+
+    try { wrap.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    catch (e) { try { wrap.scrollIntoView(); } catch (e2) {} }
+
+    var payBtn = $('cartPayBtn');
+    if (!payBtn) return;
+
+    payBtn.classList.remove('wb-pay-pulse');
+    void payBtn.offsetWidth;
+    payBtn.classList.add('wb-pay-pulse');
+    try { payBtn.focus({ preventScroll: true }); } catch (e) {}
+
+    var note = $('cartPayNote');
+    if (note && !note.textContent) note.textContent = 'Нажмите «Оплатить», чтобы оформить заказ.';
+  }
+
   function dateRu(d) {
     try { return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }); }
     catch (e) { return ''; }
   }
-
-  /* Дата доставки — через 2 дня (как «Послезавтра» на карточках WB) */
   function deliveryDate() {
     return dateRu(new Date(Date.now() + 2 * 24 * 3600 * 1000));
   }
@@ -82,7 +184,7 @@
       '#cartModal .modal-card{background:#121214!important;border-color:#2a2a30!important;max-width:520px}',
       '#cartModal .modal-head{background:#121214!important;border-bottom-color:#2a2a30!important}',
       '#cartModal .modal-title{color:#f5f5f7!important;font-size:19px!important}',
-      '#cartModal .modal-body{background:#121214!important;padding:12px 12px 16px!important}',
+      '#cartModal .modal-body{background:#121214!important;padding:12px 12px 16px!important;overflow-y:auto;-webkit-overflow-scrolling:touch}',
       '#cartBody,#cartBody *{box-sizing:border-box}',
       '#cartBody{max-width:100%;overflow-x:hidden}',
 
@@ -107,10 +209,19 @@
       '.wb-qnum{min-width:22px;text-align:center;font-size:15px;font-weight:800;color:#fff}',
       '.wb-buy{flex:1 1 auto;min-width:0;min-height:44px;padding:0 8px;border:0;border-radius:13px;background:linear-gradient(180deg,#7a3bd6 0%,#4e1f9c 100%);color:#fff;font:inherit;font-size:15px;font-weight:800;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 4px 0 #33116b,0 8px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
       '.wb-buy:active{transform:translateY(4px);box-shadow:0 0 0 #33116b,inset 0 2px 8px rgba(0,0,0,.5)}',
+      '.wb-buy.is-pay{background:linear-gradient(180deg,#33a1ff 0%,#0a4b8c 100%);box-shadow:0 4px 0 #06325f,0 8px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25)}',
 
       '.wb-sum{display:flex;justify-content:space-between;align-items:center;padding:14px 14px;margin:4px 0 10px;background:#1b1b20;border:1px solid #2c2c33;border-radius:16px;color:#d7d7df;font-size:15.5px}',
       '.wb-sum b{font-size:20px;color:#fff}',
       '.wb-empty{text-align:center;color:#9a9aa5;font-size:15px;line-height:1.55;padding:26px 8px}',
+
+      /* пульс кнопки «Оплатить», когда нажали «Купить» в строке корзины */
+      '@keyframes wbPayPulse{0%,100%{box-shadow:0 0 0 0 rgba(80,170,255,.0),0 3px 10px rgba(0,0,0,.35)}50%{box-shadow:0 0 0 8px rgba(80,170,255,.28),0 3px 10px rgba(0,0,0,.35)}}',
+      '#cartPayBtn.wb-pay-pulse{animation:wbPayPulse 1s ease-in-out 2}',
+      '@media (prefers-reduced-motion: reduce){#cartPayBtn.wb-pay-pulse{animation:none}}',
+
+      /* зелёная кнопка «В корзине ✓» в магазине */
+      '.shop-buy.is-added{background:linear-gradient(180deg,#3ddc84 0%,#128a48 100%)!important;box-shadow:0 3px 0 #0c5f31,inset 0 1px 0 rgba(255,255,255,.35)!important}',
 
       '@media (max-width:380px){.wb-row{grid-template-columns:80px minmax(0,1fr);gap:10px;padding:10px}.wb-img{width:80px;height:98px}.wb-img .wb-emo{font-size:34px}.wb-price{font-size:17.5px}.wb-old,.wb-old2{font-size:12px}.wb-name{font-size:13px}.wb-date{font-size:12.5px}.wb-qbtn{width:30px;height:34px;font-size:18px}.wb-qnum{font-size:14px;min-width:18px}.wb-buy{font-size:14px;min-height:40px;border-radius:12px}.wb-sum{font-size:14.5px;padding:12px}.wb-sum b{font-size:18px}}'
     ].join('\n');
@@ -126,12 +237,18 @@
     var sig = JSON.stringify(cart);
     if (!force && sig === lastSig && body.querySelector('.wb-row, .wb-empty')) return;
 
+    /* Запоминаем позицию прокрутки — окно не должно «прыгать» */
+    var scroller = body.closest ? (body.closest('.modal-card') || body) : body;
+    var top = (scroller && scroller.scrollTop) || body.scrollTop || lastScroll;
+    if (scroller && scroller.scrollTop) lastScroll = scroller.scrollTop;
+
     selfWrite = true;
     lastSig = sig;
 
     if (!cart.length) {
       body.innerHTML = '<div class="wb-empty">Корзина пуста.<br>Добавьте товары из магазина — они появятся здесь.</div>';
       selfWrite = false;
+      if (scroller) scroller.scrollTop = 0;
       return;
     }
 
@@ -156,8 +273,6 @@
         ? '<img src="' + esc(src) + '" alt="' + esc(x.name) + '" loading="lazy">'
         : '<span class="wb-emo">' + esc(x.emoji || '🛒') + '</span>';
 
-      /* Как в Wildberries: при количестве 1 — корзина (удалить),
-         при количестве больше 1 — «−». Справа всегда «+». */
       var leftBtn = q > 1
         ? '<button type="button" class="wb-qbtn" data-cart-dec="' + esc(x.id) + '" aria-label="Уменьшить количество">−</button>'
         : '<button type="button" class="wb-qbtn wb-trash" data-cart-del="' + esc(x.id) + '" aria-label="Убрать из корзины">🗑</button>';
@@ -189,27 +304,55 @@
 
     body.innerHTML = html;
     selfWrite = false;
+
+    /* Возвращаем прокрутку на место — окно не дёргается */
+    if (scroller) scroller.scrollTop = top;
+    body.scrollTop = top;
   }
 
-  /* ---------------- «Купить» в строке корзины — ещё +1 к количеству ---------------- */
-  function buyMore(id) {
-    var cart = readCart();
-    for (var i = 0; i < cart.length; i++) {
-      if (String(cart[i].id) === String(id)) {
-        cart[i].qty = (Number(cart[i].qty) || 1) + 1;
-        break;
-      }
-    }
-    writeJson(CART_KEY, cart);
-    render(true);
-    try { document.dispatchEvent(new CustomEvent('egais-cart-change')); } catch (e) {}
-  }
-
+  /* ---------------- Делегирование кликов (capture: раньше shop.js) ---------------- */
   document.addEventListener('click', function (e) {
-    var buy = e.target.closest && e.target.closest('[data-wb-buy]');
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    var inc = t.closest('[data-cart-inc]');
+    if (inc) {
+      e.preventDefault(); e.stopPropagation();
+      qtyChange(inc.getAttribute('data-cart-inc'), +1);
+      return;
+    }
+
+    var dec = t.closest('[data-cart-dec]');
+    if (dec) {
+      e.preventDefault(); e.stopPropagation();
+      qtyChange(dec.getAttribute('data-cart-dec'), -1);
+      return;
+    }
+
+    var del = t.closest('[data-cart-del]');
+    if (del) {
+      e.preventDefault(); e.stopPropagation();
+      qtyRemove(del.getAttribute('data-cart-del'));
+      return;
+    }
+
+    /* «Купить» в строке корзины → перейти к оплате */
+    var wbBuy = t.closest('[data-wb-buy]');
+    if (wbBuy) {
+      e.preventDefault(); e.stopPropagation();
+      goPay();
+      return;
+    }
+
+    /* «Купить» в сетке магазина: первый клик — добавить (зелёная кнопка),
+       повторный клик на зелёной — открыть корзину */
+    var buy = t.closest('[data-buy]');
     if (buy) {
-      e.preventDefault();
-      buyMore(buy.getAttribute('data-wb-buy'));
+      if (e.target.closest('#shopModal') || e.target.closest('#cartModal')) return;
+      e.preventDefault(); e.stopPropagation();
+      if (buy.disabled) return;
+      addFromShop(buy);
+      return;
     }
   }, true);
 
@@ -232,17 +375,15 @@
     injectCss();
     watchBody();
 
-    /* #cartBody создаётся при первом открытии корзины — ждём его появления */
     var n = 0;
     var t = setInterval(function () {
       watchBody();
       if (observedBody || ++n > 120) clearInterval(t);
     }, 500);
 
-    /* при открытии корзины — перерисовать в стиле WB */
     try {
-      document.addEventListener('egais-cart-change', function () { render(true); });
-      document.addEventListener('egais-cart-reset', function () { render(true); });
+      document.addEventListener('egais-cart-change', function () { render(false); });
+      document.addEventListener('egais-cart-reset', function () { lastSig = ''; render(false); });
     } catch (e) {}
 
     document.addEventListener('click', function (e) {
