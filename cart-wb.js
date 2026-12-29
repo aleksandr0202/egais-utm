@@ -1,10 +1,10 @@
 /* ЕГАИС Cloud — корзина магазина в стиле карточек Wildberries (тёмная тема, 3D).
    Отдельный модуль: сам рисует содержимое #cartBody — фото слева, цена градиентом,
-   зачёркнутые старые цены, название, дата доставки, «Бесплатный отказ при получении»,
-   внизу — корзина/количество/«+» и кнопка «Купить».
+   зачёркнутые старые цены, название, дата доставки, внизу — количество (− / +)
+   и кнопка «Купить». Строка «Бесплатный отказ при получении» убрана.
    Кнопки используют data-cart-inc / data-cart-dec / data-cart-del — их уже
    обрабатывает shop.js, поэтому логика корзины не дублируется.
-   v2: убраны пустой квадрат-заглушка на фото и строка «Розыгрыш».
+   v3: убрана строка «Бесплатный отказ», все элементы корзины увеличены.
    Подключается из adapt.js. */
 (function () {
   'use strict';
@@ -81,36 +81,35 @@
     st.textContent = [
       '#cartModal .modal-card{background:#121214!important;border-color:#2a2a30!important}',
       '#cartModal .modal-head{background:#121214!important;border-bottom-color:#2a2a30!important}',
-      '#cartModal .modal-title{color:#f5f5f7!important}',
-      '#cartModal .modal-body{background:#121214!important;padding:10px 12px 14px!important}',
+      '#cartModal .modal-title{color:#f5f5f7!important;font-size:19px!important}',
+      '#cartModal .modal-body{background:#121214!important;padding:12px 12px 16px!important}',
 
-      '.wb-row{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px;margin-bottom:10px;background:#1b1b20;border:1px solid #2c2c33;border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 4px 14px rgba(0,0,0,.35)}',
-      '.wb-img{position:relative;width:96px;height:116px;border-radius:12px;overflow:hidden;background:#0e0e11;border:1px solid #2f2f37;display:grid;place-items:center}',
+      '.wb-row{display:grid;grid-template-columns:116px 1fr;gap:14px;padding:14px;margin-bottom:12px;background:#1b1b20;border:1px solid #2c2c33;border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 4px 14px rgba(0,0,0,.35)}',
+      '.wb-img{position:relative;width:116px;height:140px;border-radius:14px;overflow:hidden;background:#0e0e11;border:1px solid #2f2f37;display:grid;place-items:center}',
       '.wb-img img{width:100%;height:100%;object-fit:contain;display:block;padding:4px;box-sizing:border-box}',
-      '.wb-img .wb-emo{font-size:40px;line-height:1}',
+      '.wb-img .wb-emo{font-size:50px;line-height:1}',
 
       '.wb-main{min-width:0;display:flex;flex-direction:column}',
-      '.wb-prices{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}',
-      '.wb-price{font-size:17px;font-weight:900;letter-spacing:.2px;background:linear-gradient(90deg,#ff3d7f 0%,#c86bff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}',
-      '.wb-old{font-size:12.5px;color:#9a9aa5;text-decoration:line-through;white-space:nowrap}',
-      '.wb-old2{font-size:12.5px;color:#6f6f7a;text-decoration:line-through;white-space:nowrap}',
-      '.wb-name{font-size:13px;line-height:1.32;color:#e9e9ef;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
-      '.wb-date{font-size:12.5px;font-weight:700;color:#f2f2f6;margin-bottom:2px}',
-      '.wb-free{font-size:12.5px;color:#3ddc84;font-weight:600;margin-bottom:8px}',
+      '.wb-prices{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}',
+      '.wb-price{font-size:22px;font-weight:900;letter-spacing:.2px;background:linear-gradient(90deg,#ff3d7f 0%,#c86bff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}',
+      '.wb-old{font-size:15px;color:#9a9aa5;text-decoration:line-through;white-space:nowrap}',
+      '.wb-old2{font-size:15px;color:#6f6f7a;text-decoration:line-through;white-space:nowrap}',
+      '.wb-name{font-size:15.5px;line-height:1.35;color:#f0f0f5;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
+      '.wb-date{font-size:14.5px;font-weight:700;color:#f2f2f6;margin-bottom:10px}',
 
-      '.wb-actions{display:grid;grid-template-columns:auto 1fr;gap:8px;margin-top:auto}',
-      '.wb-qty{display:flex;align-items:center;gap:2px;background:#24242b;border:1px solid #34343d;border-radius:12px;padding:3px}',
-      '.wb-qbtn{width:34px;height:36px;border:0;border-radius:9px;background:transparent;color:#d8b4fe;font-size:19px;font-weight:700;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+      '.wb-actions{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:auto;align-items:stretch}',
+      '.wb-qty{display:flex;align-items:center;gap:2px;background:#24242b;border:1px solid #34343d;border-radius:14px;padding:4px}',
+      '.wb-qbtn{width:40px;height:44px;border:0;border-radius:11px;background:transparent;color:#d8b4fe;font-size:22px;font-weight:700;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
       '.wb-qbtn:active{background:#33333c;transform:scale(.94)}',
-      '.wb-trash{color:#c86bff;font-size:16px}',
-      '.wb-qnum{min-width:22px;text-align:center;font-size:14px;font-weight:800;color:#fff}',
-      '.wb-buy{min-height:42px;border:0;border-radius:12px;background:linear-gradient(180deg,#7a3bd6 0%,#4e1f9c 100%);color:#fff;font:inherit;font-size:14.5px;font-weight:800;letter-spacing:.2px;cursor:pointer;box-shadow:0 3px 0 #33116b,0 6px 14px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
-      '.wb-buy:active{transform:translateY(3px);box-shadow:0 0 0 #33116b,inset 0 2px 8px rgba(0,0,0,.5)}',
+      '.wb-trash{color:#c86bff;font-size:19px}',
+      '.wb-qnum{min-width:26px;text-align:center;font-size:17px;font-weight:800;color:#fff}',
+      '.wb-buy{min-height:52px;border:0;border-radius:14px;background:linear-gradient(180deg,#7a3bd6 0%,#4e1f9c 100%);color:#fff;font:inherit;font-size:17px;font-weight:800;letter-spacing:.2px;cursor:pointer;box-shadow:0 4px 0 #33116b,0 8px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);-webkit-tap-highlight-color:transparent;touch-action:manipulation}',
+      '.wb-buy:active{transform:translateY(4px);box-shadow:0 0 0 #33116b,inset 0 2px 8px rgba(0,0,0,.5)}',
 
-      '.wb-sum{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;margin:2px 0 8px;background:#1b1b20;border:1px solid #2c2c33;border-radius:14px;color:#d7d7df;font-size:14px}',
-      '.wb-sum b{font-size:18px;color:#fff}',
-      '.wb-empty{text-align:center;color:#9a9aa5;font-size:13.5px;line-height:1.5;padding:22px 8px}',
-      '@media (max-width:360px){.wb-row{grid-template-columns:82px 1fr;gap:10px;padding:10px}.wb-img{width:82px;height:100px}.wb-price{font-size:15.5px}.wb-buy{font-size:13.5px}.wb-qbtn{width:30px;height:33px}}'
+      '.wb-sum{display:flex;justify-content:space-between;align-items:center;padding:16px 16px;margin:4px 0 10px;background:#1b1b20;border:1px solid #2c2c33;border-radius:16px;color:#d7d7df;font-size:16.5px}',
+      '.wb-sum b{font-size:22px;color:#fff}',
+      '.wb-empty{text-align:center;color:#9a9aa5;font-size:15px;line-height:1.55;padding:26px 8px}',
+      '@media (max-width:360px){.wb-row{grid-template-columns:96px 1fr;gap:11px;padding:12px}.wb-img{width:96px;height:120px}.wb-price{font-size:19px}.wb-old,.wb-old2{font-size:13.5px}.wb-name{font-size:14.5px}.wb-date{font-size:13.5px}.wb-buy{font-size:15.5px;min-height:48px}.wb-qbtn{width:36px;height:40px;font-size:20px}.wb-qnum{font-size:15.5px}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -171,7 +170,6 @@
             '</div>' +
             '<div class="wb-name">' + esc(x.name) + '</div>' +
             '<div class="wb-date">' + esc(day) + '</div>' +
-            '<div class="wb-free">Бесплатный отказ при получении</div>' +
             '<div class="wb-actions">' +
               '<div class="wb-qty">' +
                 leftBtn +
