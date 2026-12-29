@@ -1,9 +1,10 @@
 /* ЕГАИС Cloud — корзина магазина в стиле карточек Wildberries (тёмная тема, 3D).
    Отдельный модуль: сам рисует содержимое #cartBody — фото слева, цена градиентом,
    зачёркнутые старые цены, название, дата доставки, «Бесплатный отказ при получении»,
-   «Розыгрыш», внизу — корзина/количество/«+» и кнопка «Купить».
+   внизу — корзина/количество/«+» и кнопка «Купить».
    Кнопки используют data-cart-inc / data-cart-dec / data-cart-del — их уже
    обрабатывает shop.js, поэтому логика корзины не дублируется.
+   v2: убраны пустой квадрат-заглушка на фото и строка «Розыгрыш».
    Подключается из adapt.js. */
 (function () {
   'use strict';
@@ -87,7 +88,6 @@
       '.wb-img{position:relative;width:96px;height:116px;border-radius:12px;overflow:hidden;background:#0e0e11;border:1px solid #2f2f37;display:grid;place-items:center}',
       '.wb-img img{width:100%;height:100%;object-fit:contain;display:block;padding:4px;box-sizing:border-box}',
       '.wb-img .wb-emo{font-size:40px;line-height:1}',
-      '.wb-badge{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.22)}',
 
       '.wb-main{min-width:0;display:flex;flex-direction:column}',
       '.wb-prices{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}',
@@ -96,9 +96,7 @@
       '.wb-old2{font-size:12.5px;color:#6f6f7a;text-decoration:line-through;white-space:nowrap}',
       '.wb-name{font-size:13px;line-height:1.32;color:#e9e9ef;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
       '.wb-date{font-size:12.5px;font-weight:700;color:#f2f2f6;margin-bottom:2px}',
-      '.wb-free{font-size:12.5px;color:#3ddc84;font-weight:600;margin-bottom:3px}',
-      '.wb-lot{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#f2f2f6;margin-bottom:8px}',
-      '.wb-lot i{width:9px;height:9px;border-radius:2px;background:linear-gradient(135deg,#ff3d7f,#c86bff);transform:rotate(45deg);display:inline-block}',
+      '.wb-free{font-size:12.5px;color:#3ddc84;font-weight:600;margin-bottom:8px}',
 
       '.wb-actions{display:grid;grid-template-columns:auto 1fr;gap:8px;margin-top:auto}',
       '.wb-qty{display:flex;align-items:center;gap:2px;background:#24242b;border:1px solid #34343d;border-radius:12px;padding:3px}',
@@ -164,7 +162,7 @@
 
       return '' +
         '<div class="wb-row" data-wb-id="' + esc(x.id) + '">' +
-          '<div class="wb-img">' + pic + '<span class="wb-badge" aria-hidden="true"></span></div>' +
+          '<div class="wb-img">' + pic + '</div>' +
           '<div class="wb-main">' +
             '<div class="wb-prices">' +
               '<span class="wb-price">' + fmt(price * q) + ' ₽</span>' +
@@ -174,7 +172,6 @@
             '<div class="wb-name">' + esc(x.name) + '</div>' +
             '<div class="wb-date">' + esc(day) + '</div>' +
             '<div class="wb-free">Бесплатный отказ при получении</div>' +
-            '<div class="wb-lot"><i></i>Розыгрыш</div>' +
             '<div class="wb-actions">' +
               '<div class="wb-qty">' +
                 leftBtn +
