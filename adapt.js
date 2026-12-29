@@ -25,11 +25,11 @@
 
     /* Корзина магазина в стиле Wildberries (карточки товара: фото, цена,
        старая цена, дата, количество − / +, «Купить»).
-       v=3 — убрана строка «Бесплатный отказ», все элементы крупнее. */
+       v=4 — компактная сетка: ничего не вылезает за пределы окна на телефоне. */
     if (!document.getElementById('cartWbScript')) {
       var c = document.createElement('script');
       c.id = 'cartWbScript';
-      c.src = 'cart-wb.js?v=3';
+      c.src = 'cart-wb.js?v=4';
       c.defer = true;
       document.head.appendChild(c);
     }
